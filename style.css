@@ -159,3 +159,98 @@ button.primary,.bottom button span,.chip,.tag{font-family:var(--sans)}
 .backup-btns{display:flex;gap:6px}
 .soft.sm{padding:5px 10px;font-size:.72rem;border-radius:99px;gap:4px;font-weight:600;color:var(--p)}
 .soft.sm .ic{width:13px;height:13px}
+
+/* ===== Centralização óptica & números alinhados ===== */
+h1,h2,h3,.huge,.mid,.money,.ringtxt b,.three b,.big,.ring2,.donut span,.chip b{
+  font-variant-numeric:lining-nums tabular-nums;
+}
+.ic{vertical-align:middle}
+.iconbtn i,.logo i,.bottom button i,.cap i,.rstats li i,summary i,.soft i{
+  display:inline-flex;align-items:center;justify-content:center;line-height:1;
+}
+.tile .ic,.check .ic,.icons span .ic,.iconbtn .ic,.logo .ic,.timechip .ic{display:block}
+.avatar,.iconbtn,.tile,.habit .check,.logo,.icons span,.ring2,.donut,.donut span{
+  display:flex;align-items:center;justify-content:center;text-align:center;line-height:1;
+}
+.ring2{flex:none}
+.ringbox svg{display:block;width:100%;height:100%}
+.ringtxt{
+  position:absolute;inset:0;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;text-align:center;gap:3px;pointer-events:none;
+}
+.ringtxt b{font-size:1.55rem;line-height:1;display:block;margin:0}
+.ringtxt small{font-size:.52rem;line-height:1;letter-spacing:.08em;text-indent:.08em;display:block}
+h2.title{text-indent:.22em}
+.center .cap{justify-content:center;text-indent:.14em}
+.huge{margin:2px 0 6px}
+.three>div{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center}
+.three b{line-height:1}
+.three small{line-height:1;letter-spacing:.08em;text-indent:.08em}
+.chip{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;line-height:1.1;text-align:center}
+.chip b{line-height:1.1}
+.bottom button span{text-indent:.06em;line-height:1}
+.stepper button{display:flex;align-items:center;justify-content:center}
+
+/* ===== Hovers & micro-animações ===== */
+button,.btn,.chip,.habit,.tile,.habit .check,.timechip,.icons span,.iconbtn,.avatar,summary{
+  transition:transform .2s cubic-bezier(.2,.8,.2,1),box-shadow .22s ease,background-color .2s ease,border-color .2s ease,color .2s ease,filter .2s ease,opacity .2s ease;
+}
+button.primary:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(138,21,56,.28);filter:brightness(1.08)}
+button.primary:active{transform:translateY(0) scale(.96);box-shadow:0 3px 10px rgba(138,21,56,.2)}
+
+button.ghost:hover{background:var(--p3);transform:translateY(-1px);box-shadow:0 5px 14px rgba(138,21,56,.12)}
+button.ghost:active{transform:scale(.98)}
+
+.soft:hover,.stepper button:hover{background:#f5c5d5;transform:translateY(-1px);box-shadow:0 4px 12px rgba(138,21,56,.12)}
+.soft:active,.stepper button:active{transform:scale(.95)}
+
+.timechip:hover{background:#f5c5d5;transform:translateY(-1px);box-shadow:0 4px 10px rgba(138,21,56,.14)}
+.timechip.mod:hover{background:var(--p);filter:brightness(1.08)}
+.timechip:active{transform:scale(.94)}
+
+.chip:hover{transform:translateY(-2px);background:#fff;box-shadow:0 5px 14px rgba(138,21,56,.12)}
+.chip.sel:hover{background:var(--p);box-shadow:0 6px 16px rgba(95,13,39,.28)}
+.chip:active{transform:scale(.94)}
+
+.habit:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(138,21,56,.13);border-color:rgba(138,21,56,.16)}
+.habit:hover .tile{transform:scale(1.07)}
+.habit:hover .check{border-color:var(--p);transform:scale(1.08)}
+.habit:active{transform:scale(.985)}
+.habit.done .check{animation:checkPop .32s cubic-bezier(.2,.9,.3,1.2)}
+@keyframes checkPop{
+  0%{transform:scale(.72)}
+  60%{transform:scale(1.18)}
+  100%{transform:scale(1)}
+}
+
+.avatar:hover,.iconbtn:hover{transform:scale(1.08);box-shadow:0 6px 16px rgba(138,21,56,.22)}
+.avatar:active,.iconbtn:active{transform:scale(.94)}
+
+.link:hover{opacity:.75;transform:translateX(1px)}
+.link:active{transform:scale(.95)}
+
+.del{border-radius:10px}
+.del:hover{background:rgba(192,69,95,.13);transform:scale(1.1)}
+.del:active{transform:scale(.93)}
+
+.icons span:hover{transform:translateY(-2px) scale(1.06);box-shadow:0 4px 10px rgba(138,21,56,.14)}
+.icons input:checked+span{transform:scale(1.05);box-shadow:0 4px 12px rgba(138,21,56,.25)}
+
+summary:hover{opacity:.82;transform:translateX(2px)}
+.seg button:hover:not(.on){color:var(--p)}
+.seg button:active{transform:scale(.95)}
+
+.bottom button:hover:not(.active){color:var(--p);background:rgba(138,21,56,.06)}
+.bottom button:active{transform:scale(.93)}
+.bottom button.active i{transform:translateY(-1px)}
+
+.view.active{animation:viewIn .24s ease-out}
+@keyframes viewIn{
+  from{opacity:0;transform:translateY(6px)}
+  to{opacity:1;transform:none}
+}
+.sheetbox{animation:sheetUp .24s cubic-bezier(.2,.8,.2,1)}
+@keyframes sheetUp{
+  from{transform:translateY(40px);opacity:.6}
+  to{transform:none;opacity:1}
+}
