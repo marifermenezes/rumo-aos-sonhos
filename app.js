@@ -358,6 +358,24 @@ if (sb) {
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js");
 
+/* ---------- virada automática de dia e saudação ---------- */
+let lastToday = iso(new Date()), lastHour = new Date().getHours();
+function syncClock() {
+  if ($("#app").hidden) return;
+  const now = new Date(), today = iso(now), h = now.getHours();
+  if (today !== lastToday) {
+    if (iso(sel) === lastToday) sel = now;
+    lastToday = today; lastHour = h;
+    render();
+  } else if (h !== lastHour) {
+    lastHour = h;
+    renderHome();
+  }
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) syncClock(); });
+window.addEventListener("focus", syncClock);
+setInterval(syncClock, 60000);
+
 /* ---------- início ---------- */
 (async function boot() {
   paintIcons(); iconPickers();
