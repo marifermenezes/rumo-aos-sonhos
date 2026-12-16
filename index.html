@@ -88,7 +88,28 @@
       <h2 class="title">Meu hábito</h2>
       <select id="habitPick" class="pick"></select>
       <div class="card center">
-        <div class="flame"><i data-ic="flame"></i></div>
+        <div class="flame" aria-hidden="true">
+          <svg class="fire-svg" viewBox="0 0 48 56">
+            <defs>
+              <linearGradient id="fireOuter" x1="0" y1="1" x2="0" y2="0">
+                <stop offset="0%" stop-color="#8a1538"/>
+                <stop offset="55%" stop-color="#e0456b"/>
+                <stop offset="100%" stop-color="#ff9a76"/>
+              </linearGradient>
+              <linearGradient id="fireInner" x1="0" y1="1" x2="0" y2="0">
+                <stop offset="0%" stop-color="#ff7b89"/>
+                <stop offset="60%" stop-color="#ffc38b"/>
+                <stop offset="100%" stop-color="#fff3d6"/>
+              </linearGradient>
+            </defs>
+            <ellipse class="fire-glow" cx="24" cy="46" rx="13" ry="4"/>
+            <path class="fire-back" fill="url(#fireOuter)" d="M24 52c9.5 0 16-6.2 16-15.5 0-7-4.5-11.8-7-16.5-2.1 4.2-4.3 5.4-6.4 5.4 0-6.8-2.3-13.6-6.8-18.4-2.2 9-11.8 13.6-11.8 25C8 42.2 14.8 52 24 52z"/>
+            <path class="fire-core" fill="url(#fireInner)" d="M24.5 50c5.2 0 8.8-3.5 8.8-8.8 0-4.2-2.6-7.2-4.2-10-1.1 2.3-2.4 3-3.6 3 0-3.8-1.2-7.5-3.8-10.2-1.3 5-6.4 7.6-6.4 14 0 5.6 4 12 9.2 12z"/>
+            <circle class="spark s1" cx="19" cy="18" r="1.6"/>
+            <circle class="spark s2" cx="30" cy="20" r="1.3"/>
+            <circle class="spark s3" cx="24" cy="12" r="1.1"/>
+          </svg>
+        </div>
         <div class="huge" id="hStreak">0</div><small class="cap">DIAS SEGUIDOS</small>
         <div class="three">
           <div><b id="hBest">0</b><small>MELHOR</small></div>

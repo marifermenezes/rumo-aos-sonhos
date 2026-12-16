@@ -1,20 +1,6 @@
 "use strict";
-// Decoração de fundo: desenhos em ponto cruz (cross-stitch) e ramos florais de traço.
+// Decoração de fundo: apenas o ramo floral delicado no canto superior direito.
 (function () {
-  const PIX = {
-    heart: ["..###.....###..", ".#####...#####.", "#######.#######", "###############", "###############", "###############", ".#############.", "..###########..", "...#########...", "....#######....", ".....#####.....", "......###......", ".......#......."],
-    star: [".......#.......", ".......#.......", "......###......", "......###......", "###############", ".#############.", "..###########..", "...#########...", "....#######....", "....#######....", "...####.####...", "...###...###...", "..###.....###..", "..##.......##..", ".#...........#."],
-    bunny: [".....##..##.....", "....#..##..#....", "....#..##..#....", "....#..##..#....", ".....#....#.....", ".....######.....", "....########....", "....##.##.##....", "....########....", ".....######.....", "....########....", "...##########...", "..############..", "..############..", "..############..", "...##########...", "....##....##...."],
-    bow: ["..###.......###..", ".#####.....#####.", "#######...#######", ".#####.###.#####.", "..####.###.####..", ".#####.###.#####.", "#######...#######", ".#####.....#####.", "..###.......###..", "......##.##......", ".....##...##.....", "....##.....##...."],
-    butterfly: ["..###.......###..", ".#####.....#####.", "#######.#.#######", "########.########", "########.########", ".#######.#######.", "..######.######..", "..#####...#####..", ".#######.#######.", ".#####.....#####.", "..###.......###.."],
-    note: ["...######", "...######", "...#...##", "...#....#", "...#.....", "...#.....", ".###.....", "####.....", "####.....", ".##......"],
-  };
-  function stitch(name) {
-    const rows = PIX[name], w = Math.max(...rows.map((r) => r.length)); let d = "";
-    rows.forEach((r, y) => [...r].forEach((c, x) => { if (c === "#") d += `M${x + 0.12} ${y + 0.12}l.76 .76M${x + 0.88} ${y + 0.12}l-.76 .76`; }));
-    return `<svg viewBox="0 0 ${w} ${rows.length}" fill="none" stroke="currentColor" stroke-width=".26" stroke-linecap="round"><path d="${d}"/></svg>`;
-  }
-  // ramo floral desenhado à mão (traço fino, estilo nanquim)
   function flower(cx, cy, r, rot) {
     let s = `<g transform="rotate(${rot} ${cx} ${cy})">`;
     for (let i = 0; i < 5; i++) s += `<ellipse cx="${cx}" cy="${cy - r * 0.95}" rx="${r * 0.62}" ry="${r * 0.95}" transform="rotate(${i * 72} ${cx} ${cy})"/>`;
@@ -33,18 +19,9 @@
       <circle cx="30" cy="150" r="2"/><circle cx="118" cy="188" r="2.4"/><circle cx="170" cy="150" r="2"/><circle cx="222" cy="80" r="2.2"/><circle cx="104" cy="60" r="1.8"/><circle cx="20" cy="100" r="1.6"/>
     </svg>`;
   }
-  const items = [
-    ["flourish", "top:-14px;right:-48px;width:290px;transform:rotate(2deg);opacity:.2"],
-    ["flourish", "bottom:60px;left:-70px;width:320px;transform:rotate(180deg) scaleX(-1);opacity:.17"],
-    ["bow", "top:9%;left:3%;width:96px;transform:rotate(-8deg);opacity:.2"],
-    ["bunny", "top:42%;right:3%;width:88px;transform:rotate(6deg);opacity:.2"],
-    ["heart", "top:30%;left:2%;width:64px;transform:rotate(-12deg);opacity:.2"],
-    ["butterfly", "bottom:20%;right:5%;width:104px;transform:rotate(10deg);opacity:.19"],
-    ["star", "bottom:11%;left:7%;width:46px;opacity:.2"],
-    ["note", "top:62%;left:4%;width:36px;transform:rotate(-6deg);opacity:.18"],
-    ["star", "top:22%;right:9%;width:30px;opacity:.18"],
-  ];
-  const box = document.createElement("div"); box.className = "decor"; box.setAttribute("aria-hidden", "true");
-  box.innerHTML = items.map(([n, st]) => `<div class="deco" style="${st}">${n === "flourish" ? flourish() : stitch(n)}</div>`).join("");
+  const box = document.createElement("div");
+  box.className = "decor";
+  box.setAttribute("aria-hidden", "true");
+  box.innerHTML = `<div class="deco" style="top:-14px;right:-48px;width:290px;transform:rotate(2deg);opacity:.18">${flourish()}</div>`;
   document.body.prepend(box);
 })();
