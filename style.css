@@ -152,3 +152,10 @@ button.primary,.bottom button span,.chip,.tag{font-family:var(--sans)}
   25%{opacity:.85}
   100%{transform:translateY(-14px) scale(.3);opacity:0}
 }
+
+/* ===== Backup compacto ===== */
+.backup-card{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 14px}
+.backup-lbl{font-family:var(--serif);font-size:.9rem;font-weight:500;color:var(--muted)}
+.backup-btns{display:flex;gap:6px}
+.soft.sm{padding:5px 10px;font-size:.72rem;border-radius:99px;gap:4px;font-weight:600;color:var(--p)}
+.soft.sm .ic{width:13px;height:13px}
