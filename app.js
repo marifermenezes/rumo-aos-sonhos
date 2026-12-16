@@ -179,11 +179,11 @@ function renderEvo() {
   const X = (i) => px + (i * (W - 2 * px)) / (n - 1), Y = (p) => 10 + (H - 30) * (1 - p / 100);
   const line = pts.map((p, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${Y(p.pct).toFixed(1)}`).join(" ");
   const area = `${line} L${X(n - 1)},${H - 20} L${X(0)},${H - 20} Z`;
-  $("#evoChart").innerHTML = `<svg viewBox="0 0 ${W} ${H}"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6d4cf0" stop-opacity=".35"/><stop offset="1" stop-color="#6d4cf0" stop-opacity="0"/></linearGradient></defs>
-    ${[0, 50, 100].map((v) => `<line x1="${px}" x2="${W - px}" y1="${Y(v)}" y2="${Y(v)}" stroke="#ece8fa" stroke-dasharray="3 4"/>`).join("")}
-    <path d="${area}" fill="url(#g)"/><path d="${line}" fill="none" stroke="#6d4cf0" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
-    ${pts.map((p, i) => `<circle cx="${X(i)}" cy="${Y(p.pct)}" r="${i === n - 1 ? 4.5 : 2.8}" fill="${i === n - 1 ? "#1f1a4d" : "#6d4cf0"}"/>`).join("")}
-    ${pts.map((p, i) => (i % 2 === (n - 1) % 2 ? `<text x="${X(i)}" y="${H - 4}" font-size="8.5" fill="#8683a8" text-anchor="middle">${p.label}</text>` : "")).join("")}</svg>
+  $("#evoChart").innerHTML = `<svg viewBox="0 0 ${W} ${H}"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a1538" stop-opacity=".35"/><stop offset="1" stop-color="#8a1538" stop-opacity="0"/></linearGradient></defs>
+    ${[0, 50, 100].map((v) => `<line x1="${px}" x2="${W - px}" y1="${Y(v)}" y2="${Y(v)}" stroke="#f6dbe4" stroke-dasharray="3 4"/>`).join("")}
+    <path d="${area}" fill="url(#g)"/><path d="${line}" fill="none" stroke="#8a1538" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    ${pts.map((p, i) => `<circle cx="${X(i)}" cy="${Y(p.pct)}" r="${i === n - 1 ? 4.5 : 2.8}" fill="${i === n - 1 ? "#5f0d27" : "#8a1538"}"/>`).join("")}
+    ${pts.map((p, i) => (i % 2 === (n - 1) % 2 ? `<text x="${X(i)}" y="${H - 4}" font-size="8.5" fill="#a3707f" text-anchor="middle">${p.label}</text>` : "")).join("")}</svg>
     <div class="evoinfo"><span>Atual: <b>${pts[n - 1].pct}%</b></span><span>Melhor: <b>${Math.max(...pts.map((p) => p.pct))}%</b></span><span>Tempo no período: <b>${fmtMin(pts[n - 1].mins)}</b></span></div>`;
 }
 function renderTrends() {
@@ -194,10 +194,10 @@ function renderTrends() {
   $("#avgFocus").textContent = fmtMin(days.reduce((a, d) => a + minsOf(d), 0) / 30);
   const mv = days.map((d) => S.mood[d]).filter(Boolean); $("#avgMood").textContent = mv.length ? (mv.reduce((a, b) => a + b, 0) / mv.length).toFixed(1) : "–";
   renderEvo();
-  const colors = ["#4f35c9", "#8c6df2", "#b6a6f7", "#d9cffc"], per = S.dreams.map((d) => ({ d, m: 0 }));
+  const colors = ["#6b0f2b", "#c9456f", "#e6a1b6", "#fbcfdd"], per = S.dreams.map((d) => ({ d, m: 0 }));
   days.forEach((day) => S.habits.filter((h) => logOf(day).includes(h.id)).forEach((h) => { const x = per.find((p) => p.d.id === h.dreamId); if (x) x.m += minOf(day, h); }));
   const tot = per.reduce((a, p) => a + p.m, 0); let acc = 0;
-  $("#donut").style.background = tot ? `conic-gradient(${per.map((p, i) => { const s = acc; acc += (p.m / tot) * 100; return `${colors[i % 4]} ${s}% ${acc}%`; }).join(",")})` : "#efecfa";
+  $("#donut").style.background = tot ? `conic-gradient(${per.map((p, i) => { const s = acc; acc += (p.m / tot) * 100; return `${colors[i % 4]} ${s}% ${acc}%`; }).join(",")})` : "#fbe6ed";
   $("#donutTxt").textContent = fmtMin(tot);
   $("#donutLegend").innerHTML = per.map((p, i) => `<div class="lg"><i style="background:${colors[i % 4]}"></i><span>${esc(p.d.name)}<br><small>${fmtMin(p.m)}</small></span></div>`).join("");
 }

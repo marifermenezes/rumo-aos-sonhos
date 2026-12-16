@@ -5,8 +5,8 @@ foreach ($s in 192, 512) {
   $g = [System.Drawing.Graphics]::FromImage($b)
   $g.SmoothingMode = 'AntiAlias'
   $rect = New-Object System.Drawing.Rectangle(0, 0, $s, $s)
-  $c1 = [System.Drawing.Color]::FromArgb(140, 109, 242)
-  $c2 = [System.Drawing.Color]::FromArgb(79, 53, 201)
+  $c1 = [System.Drawing.Color]::FromArgb(201, 69, 111)
+  $c2 = [System.Drawing.Color]::FromArgb(107, 15, 43)
   $br = New-Object System.Drawing.Drawing2D.LinearGradientBrush($rect, $c1, $c2, 45.0)
   $g.FillRectangle($br, $rect)
   $pen = New-Object System.Drawing.Pen([System.Drawing.Color]::White, [single]($s * 0.06))
