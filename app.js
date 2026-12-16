@@ -1,0 +1,298 @@
+"use strict";
+const KEY = "rumo-aos-sonhos-v2";
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const brl = (n) => Number(n).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const fmtMin = (m) => { m = Math.round(m); return m >= 60 ? Math.floor(m / 60) + "h" + (m % 60 ? " " + (m % 60) + "m" : "") : m + "m"; };
+function uuid() {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128;
+  const h = [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
+/* ---------- Supabase ---------- */
+const cfg = window.APP_CONFIG || {};
+const sb = cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY && window.supabase ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY) : null;
+let user = null;
+
+function defaults() {
+  const d1 = uuid(), d2 = uuid();
+  return {
+    dreams: [
+      { id: d1, icon: "globe", name: "Morar em outro país", why: "Viver uma nova cultura e ter novas oportunidades." },
+      { id: d2, icon: "landmark", name: "Ser efetivada no banco", why: "Segurança, reconhecimento e carreira sólida." },
+    ],
+    habits: [
+      { id: uuid(), icon: "mic", name: "Inglês: conversação", minutes: 15, dreamId: d1 },
+      { id: uuid(), icon: "languages", name: "Inglês: aula / diário", minutes: 15, dreamId: d1 },
+      { id: uuid(), icon: "cpu", name: "IA: tópico do roadmap", minutes: 20, dreamId: d2 },
+      { id: uuid(), icon: "code", name: "Java / lógica", minutes: 20, dreamId: d2 },
+    ],
+    logs: {}, mood: {}, notes: [],
+    goals: [{ id: uuid(), icon: "plane", name: "Fundo para a mudança", target: 50000, dreamId: d1 }],
+    deposits: [], dailyMinutes: 60,
+  };
+}
+let S = defaults(), sel = new Date(), pickId = "all", editing = false, range = "w";
+
+function save() { if (!sb) localStorage.setItem(KEY, JSON.stringify(S)); }
+async function run(p) { if (!sb || !user) return; const { error } = await p; if (error) { console.error(error); toast("Erro ao salvar: " + error.message); } }
+const nul = (v) => v || null;
+const db = {
+  dream: (d) => run(sb.from("dreams").upsert({ id: d.id, user_id: user.id, name: d.name, icon: d.icon, why: d.why })),
+  habit: (h) => run(sb.from("habits").upsert({ id: h.id, user_id: user.id, name: h.name, icon: h.icon, minutes: h.minutes, dream_id: nul(h.dreamId) })),
+  goal: (g) => run(sb.from("goals").upsert({ id: g.id, user_id: user.id, name: g.name, icon: g.icon, target: g.target, dream_id: nul(g.dreamId) })),
+  deposit: (d) => run(sb.from("deposits").insert({ id: d.id, user_id: user.id, goal_id: d.goalId, amount: d.amount, day: d.date })),
+  note: (n) => run(sb.from("notes").insert({ id: n.id, user_id: user.id, habit_id: nul(n.habitId === "all" ? null : n.habitId), day: n.date, text: n.text })),
+  mood: (day, v) => run(sb.from("moods").upsert({ user_id: user.id, day, value: v })),
+  logOn: (habitId, day) => run(sb.from("habit_logs").upsert({ user_id: user.id, habit_id: habitId, day }, { onConflict: "habit_id,day" })),
+  logOff: (habitId, day) => run(sb.from("habit_logs").delete().eq("habit_id", habitId).eq("day", day)),
+  del: (table, id) => run(sb.from(table).delete().eq("id", id)),
+  profile: () => run(sb.from("profiles").upsert({ user_id: user.id, daily_minutes: S.dailyMinutes })),
+};
+async function fetchAll(table) {
+  let out = [], from = 0;
+  for (;;) {
+    const { data, error } = await sb.from(table).select("*").range(from, from + 999);
+    if (error) throw error;
+    out = out.concat(data); if (data.length < 1000) break; from += 1000;
+  }
+  return out;
+}
+async function loadCloud() {
+  const [dr, hb, lg, md, nt, gl, dp, pf] = await Promise.all(["dreams", "habits", "habit_logs", "moods", "notes", "goals", "deposits", "profiles"].map(fetchAll));
+  if (!pf.length) { // primeiro acesso: cria perfil e dados iniciais
+    S = defaults(); await run(sb.from("profiles").upsert({ user_id: user.id, daily_minutes: 60 }));
+    for (const d of S.dreams) await db.dream(d); for (const h of S.habits) await db.habit(h); for (const g of S.goals) await db.goal(g);
+    return;
+  }
+  S = { dreams: dr.map((r) => ({ id: r.id, name: r.name, icon: r.icon, why: r.why })),
+    habits: hb.map((r) => ({ id: r.id, name: r.name, icon: r.icon, minutes: r.minutes, dreamId: r.dream_id || "" })),
+    logs: {}, mood: {}, notes: nt.map((r) => ({ id: r.id, habitId: r.habit_id || "all", date: r.day, text: r.text })),
+    goals: gl.map((r) => ({ id: r.id, name: r.name, icon: r.icon, target: +r.target, dreamId: r.dream_id || "" })),
+    deposits: dp.map((r) => ({ id: r.id, goalId: r.goal_id, amount: +r.amount, date: r.day })), dailyMinutes: pf[0].daily_minutes };
+  lg.forEach((r) => (S.logs[r.day] ||= []).push(r.habit_id)); md.forEach((r) => (S.mood[r.day] = r.value));
+}
+
+/* ---------- datas e métricas ---------- */
+const iso = (d) => { const x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 10); };
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const logOf = (day) => (S.logs[day] || []).filter((id) => S.habits.some((h) => h.id === id));
+const minsOf = (day) => S.habits.filter((h) => logOf(day).includes(h.id)).reduce((a, h) => a + (h.minutes || 0), 0);
+const rateOf = (day) => (S.habits.length ? logOf(day).length / S.habits.length : 0);
+const didDay = (day, id) => (id === "all" ? logOf(day).length > 0 : logOf(day).includes(id));
+const goalSaved = (id) => S.deposits.filter((d) => d.goalId === id).reduce((a, d) => a + d.amount, 0);
+function toast(m) { const t = $("#toast"); t.textContent = m; t.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 1800); }
+function streakOf(id) {
+  let cur = 0, d = new Date(); if (!didDay(iso(d), id)) d = addDays(d, -1);
+  while (didDay(iso(d), id)) { cur++; d = addDays(d, -1); }
+  let best = 0, run = 0, prev = null, total = 0;
+  Object.keys(S.logs).sort().forEach((day) => { if (!didDay(day, id)) return; total += id === "all" ? logOf(day).length : 1;
+    run = prev && iso(addDays(new Date(prev + "T12:00"), 1)) === day ? run + 1 : 1; best = Math.max(best, run); prev = day; });
+  let n = 0; for (let i = 0; i < 30; i++) if (didDay(iso(addDays(new Date(), -i)), id)) n++;
+  return { cur, best: Math.max(best, cur), total, rate: Math.round((n / 30) * 100) };
+}
+const firstDay = () => Object.keys(S.logs).filter((d) => logOf(d).length).sort()[0];
+
+/* ---------- ícones ---------- */
+const tile = (name, i) => `<div class="tile t${i % 3}">${ic(name)}</div>`;
+function paintIcons(root = document) { root.querySelectorAll("i[data-ic]").forEach((el) => { el.innerHTML = ic(el.dataset.ic); el.removeAttribute("data-ic"); }); }
+function iconPickers() {
+  document.querySelectorAll(".icons").forEach((box) => {
+    const def = { habit: "book", dream: "target", goal: "wallet" }[box.dataset.pick], nm = "icon-" + box.dataset.pick;
+    box.innerHTML = ICON_CHOICES.map((n) => `<label><input type="radio" name="${nm}" value="${n}" ${n === def ? "checked" : ""}><span>${ic(n)}</span></label>`).join("");
+  });
+}
+const pickedIcon = (form, kind) => form.querySelector(`input[name="icon-${kind}"]:checked`)?.value || "target";
+
+/* ---------- HOME ---------- */
+function renderHome() {
+  const day = iso(sel), today = iso(new Date()), now = new Date();
+  const name = userName();
+  $("#avatar").textContent = name.charAt(0).toUpperCase();
+  $("#dateTxt").textContent = now.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
+  const h = now.getHours(); $("#greet").textContent = (h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite") + ", " + name;
+  const mon = addDays(now, -((now.getDay() + 6) % 7));
+  $("#weekChips").innerHTML = ["S", "T", "Q", "Q", "S", "S", "D"].map((l, i) => { const k = iso(addDays(mon, i));
+    return `<button class="chip ${k === day ? "sel" : ""}" data-day="${k}">${l}<b>${logOf(k).length}</b></button>`; }).join("");
+  const done = logOf(day).length, total = S.habits.length;
+  $("#ringNum").textContent = `${done}/${total}`;
+  $("#ring").style.strokeDashoffset = 263.9 * (1 - (total ? done / total : 0));
+  const last7 = [...Array(7)].map((_, i) => addDays(now, i - 6));
+  $("#sStreak").textContent = streakOf("all").cur + " dias";
+  $("#sWeek").textContent = Math.round((last7.reduce((a, d) => a + rateOf(iso(d)), 0) / 7) * 100) + "%";
+  const m = minsOf(day); $("#sFocus").textContent = fmtMin(m); $("#focusTxt").textContent = fmtMin(m);
+  $("#timeBar").style.width = Math.min(100, (m / S.dailyMinutes) * 100) + "%"; $("#goalTxt").textContent = `meta: ${S.dailyMinutes} min`;
+  $("#mood").value = S.mood[day] || 5; $("#moodVal").textContent = S.mood[day] || "–";
+  $("#listTitle").textContent = day === today ? "Hoje" : sel.toLocaleDateString("pt-BR", { day: "numeric", month: "long" });
+  $("#editBtn").textContent = editing ? "Concluir" : "Editar";
+  $("#habitList").innerHTML = S.habits.map((hb, i) => {
+    const dr = S.dreams.find((d) => d.id === hb.dreamId), ok = logOf(day).includes(hb.id);
+    return `<div class="card habit ${ok ? "done" : ""}" data-id="${hb.id}">${tile(hb.icon, i)}
+      <div class="info"><div class="name">${esc(hb.name)}</div><div class="sub">${hb.minutes} min${dr ? " · " + esc(dr.name) : ""}</div></div>
+      ${editing ? `<button class="del" data-delhabit="${hb.id}" title="Remover">${ic("trash")}</button>` : `<div class="check">${ic("check")}</div>`}</div>`;
+  }).join("") || '<p class="muted">Nenhum hábito ainda.</p>';
+  $("#weekPills").innerHTML = last7.map((d) => { const k = iso(d);
+    return `<div class="${k === today ? "today" : ""}"><i style="height:${Math.max(14, rateOf(k) * 84)}px"></i>${"DSTQQSS"[d.getDay()]}</div>`; }).join("");
+}
+function userName() { return (user?.user_metadata?.name || user?.email?.split("@")[0] || "você").replace(/^./, (c) => c.toUpperCase()); }
+
+/* ---------- HÁBITO ---------- */
+function renderHabit() {
+  if (pickId !== "all" && !S.habits.some((h) => h.id === pickId)) pickId = "all";
+  $("#habitPick").innerHTML = '<option value="all">Todos os hábitos</option>' + S.habits.map((h) => `<option value="${h.id}" ${h.id === pickId ? "selected" : ""}>${esc(h.name)}</option>`).join("");
+  const s = streakOf(pickId);
+  $("#hStreak").textContent = s.cur; $("#hBest").textContent = s.best; $("#hTotal").textContent = s.total; $("#hRate").textContent = s.rate + "%";
+  const today = new Date(), first = addDays(today, -(11 * 7 + today.getDay())), cells = [];
+  for (let i = 0; i < 84; i++) { const d = addDays(first, i); if (d > today) { cells.push("<i style='visibility:hidden'></i>"); continue; }
+    const k = iso(d), r = pickId === "all" ? rateOf(k) : logOf(k).includes(pickId) ? 1 : 0;
+    cells.push(`<i class="c${r === 0 ? 0 : r < 0.34 ? 1 : r < 0.67 ? 2 : r < 1 ? 3 : 4}" title="${k}"></i>`); }
+  $("#heatmap").innerHTML = cells.join("");
+  const notes = S.notes.filter((n) => pickId === "all" || n.habitId === pickId).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8);
+  $("#notes").innerHTML = notes.map((n) => { const h = S.habits.find((x) => x.id === n.habitId);
+    return `<div class="note"><small>${n.date.split("-").reverse().join("/")}${h ? " · " + esc(h.name) : ""}</small>${esc(n.text)}</div>`; }).join("") || '<p class="muted"><small>Sem notas ainda.</small></p>';
+  $("#noteForm").style.display = pickId === "all" ? "none" : "flex"; $("#delHabit").style.display = pickId === "all" ? "none" : "block";
+}
+
+/* ---------- EVOLUÇÃO ---------- */
+function series() {
+  const fd = firstDay(), out = [], today = new Date(), mn = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+  for (let i = 11; i >= 0; i--) {
+    let days = [], label;
+    if (range === "w") { for (let j = 0; j < 7; j++) days.push(iso(addDays(today, -(i * 7 + j)))); label = days[6].slice(8) + "/" + days[6].slice(5, 7); }
+    else { const m = new Date(today.getFullYear(), today.getMonth() - i, 1), n = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate();
+      for (let j = 1; j <= n; j++) { const d = new Date(m.getFullYear(), m.getMonth(), j); if (d <= today) days.push(iso(d)); } label = mn[m.getMonth()]; }
+    const valid = fd ? days.filter((d) => d >= fd) : [];
+    out.push({ label, pct: valid.length ? Math.round((valid.reduce((a, d) => a + rateOf(d), 0) / valid.length) * 100) : 0, mins: days.reduce((a, d) => a + minsOf(d), 0), has: valid.length > 0 });
+  }
+  return out;
+}
+function renderEvo() {
+  const pts = series(), W = 320, H = 130, px = 14, n = pts.length;
+  const X = (i) => px + (i * (W - 2 * px)) / (n - 1), Y = (p) => 10 + (H - 30) * (1 - p / 100);
+  const line = pts.map((p, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${Y(p.pct).toFixed(1)}`).join(" ");
+  const area = `${line} L${X(n - 1)},${H - 20} L${X(0)},${H - 20} Z`;
+  $("#evoChart").innerHTML = `<svg viewBox="0 0 ${W} ${H}"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6d4cf0" stop-opacity=".35"/><stop offset="1" stop-color="#6d4cf0" stop-opacity="0"/></linearGradient></defs>
+    ${[0, 50, 100].map((v) => `<line x1="${px}" x2="${W - px}" y1="${Y(v)}" y2="${Y(v)}" stroke="#ece8fa" stroke-dasharray="3 4"/>`).join("")}
+    <path d="${area}" fill="url(#g)"/><path d="${line}" fill="none" stroke="#6d4cf0" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    ${pts.map((p, i) => `<circle cx="${X(i)}" cy="${Y(p.pct)}" r="${i === n - 1 ? 4.5 : 2.8}" fill="${i === n - 1 ? "#1f1a4d" : "#6d4cf0"}"/>`).join("")}
+    ${pts.map((p, i) => (i % 2 === (n - 1) % 2 ? `<text x="${X(i)}" y="${H - 4}" font-size="8.5" fill="#8683a8" text-anchor="middle">${p.label}</text>` : "")).join("")}</svg>
+    <div class="evoinfo"><span>Atual: <b>${pts[n - 1].pct}%</b></span><span>Melhor: <b>${Math.max(...pts.map((p) => p.pct))}%</b></span><span>Tempo no período: <b>${fmtMin(pts[n - 1].mins)}</b></span></div>`;
+}
+function renderTrends() {
+  const days = [...Array(30)].map((_, i) => iso(addDays(new Date(), -i)));
+  const mom = Math.round((days.reduce((a, d) => a + rateOf(d), 0) / 30) * 100);
+  $("#ringPct").textContent = mom + "%"; $("#momBar").style.width = mom + "%"; $("#momTag").textContent = mom >= 70 ? "Em alta" : mom >= 40 ? "Estável" : "Começando";
+  const all = Object.keys(S.logs);
+  $("#totHours").textContent = fmtMin(all.reduce((a, d) => a + minsOf(d), 0)); $("#totDays").textContent = all.filter((d) => logOf(d).length).length;
+  $("#avgFocus").textContent = fmtMin(days.reduce((a, d) => a + minsOf(d), 0) / 30);
+  const mv = days.map((d) => S.mood[d]).filter(Boolean); $("#avgMood").textContent = mv.length ? (mv.reduce((a, b) => a + b, 0) / mv.length).toFixed(1) : "–";
+  renderEvo();
+  const colors = ["#4f35c9", "#8c6df2", "#b6a6f7", "#d9cffc"], per = S.dreams.map((d) => ({ d, m: 0 }));
+  days.forEach((day) => S.habits.filter((h) => logOf(day).includes(h.id)).forEach((h) => { const x = per.find((p) => p.d.id === h.dreamId); if (x) x.m += h.minutes || 0; }));
+  const tot = per.reduce((a, p) => a + p.m, 0); let acc = 0;
+  $("#donut").style.background = tot ? `conic-gradient(${per.map((p, i) => { const s = acc; acc += (p.m / tot) * 100; return `${colors[i % 4]} ${s}% ${acc}%`; }).join(",")})` : "#efecfa";
+  $("#donutTxt").textContent = fmtMin(tot);
+  $("#donutLegend").innerHTML = per.map((p, i) => `<div class="lg"><i style="background:${colors[i % 4]}"></i><span>${esc(p.d.name)}<br><small>${fmtMin(p.m)}</small></span></div>`).join("");
+}
+
+/* ---------- SONHOS ---------- */
+function renderDreams() {
+  $("#dreamList").innerHTML = S.dreams.map((d, i) => {
+    const hs = S.habits.filter((h) => h.dreamId === d.id); let done = 0, total = 0;
+    for (let k = 0; k < 30; k++) { const l = logOf(iso(addDays(new Date(), -k))); hs.forEach((h) => { total++; if (l.includes(h.id)) done++; }); }
+    const p = total ? Math.round((done / total) * 100) : 0;
+    return `<div class="card"><div class="dhead">${tile(d.icon, i)}<strong>${esc(d.name)}</strong><button class="del" data-deldream="${d.id}">${ic("trash")}</button></div>
+      <small class="muted">${esc(d.why)}</small><div class="row between" style="margin-top:10px"><small>Constância · 30 dias</small><b>${p}%</b></div>
+      <div class="bar pale"><div style="width:${p}%"></div></div><small class="muted">${hs.length} hábito(s) vinculado(s)</small></div>`; }).join("");
+  $("#savingsList").innerHTML = S.goals.map((g, i) => {
+    const s = goalSaved(g.id), pc = Math.min(100, Math.round((s / g.target) * 100));
+    const hist = S.deposits.filter((d) => d.goalId === g.id).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 4);
+    return `<div class="card"><div class="dhead">${tile(g.icon, i + 1)}<strong>${esc(g.name)}</strong><button class="del" data-delgoal="${g.id}">${ic("trash")}</button></div>
+      <div class="money" style="margin-top:10px">${brl(s)} <small>de ${brl(g.target)}</small></div><div class="bar pale"><div style="width:${pc}%"></div></div>
+      <small class="muted">${pc}% · faltam ${brl(Math.max(0, g.target - s))}</small>
+      <form class="dep" data-goal="${g.id}"><input type="number" step="0.01" min="0.01" placeholder="Valor guardado (R$)" required><button class="primary">Guardar</button></form>
+      <div class="hist">${hist.map((d) => `<div><span>${d.date.split("-").reverse().join("/")}</span><span>+ ${brl(d.amount)}</span></div>`).join("")}</div></div>`; }).join("");
+}
+
+function render() {
+  const opts = '<option value="">Sem sonho vinculado</option>' + S.dreams.map((d) => `<option value="${d.id}">${esc(d.name)}</option>`).join("");
+  $("#habitDream").innerHTML = opts; $("#goalDream").innerHTML = opts;
+  renderHome(); renderHabit(); renderTrends(); renderDreams();
+}
+
+/* ---------- eventos ---------- */
+document.querySelectorAll(".bottom button").forEach((b) => (b.onclick = () => {
+  document.querySelectorAll(".bottom button").forEach((x) => x.classList.toggle("active", x === b));
+  document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === "v-" + b.dataset.v)); window.scrollTo(0, 0); }));
+$("#weekChips").onclick = (e) => { const c = e.target.closest("[data-day]"); if (c) { sel = new Date(c.dataset.day + "T12:00"); render(); } };
+$("#editBtn").onclick = () => { editing = !editing; renderHome(); };
+$("#habitList").onclick = (e) => {
+  const d = e.target.closest("[data-delhabit]");
+  if (d) { if (confirm("Remover este hábito e o histórico dele?")) { S.habits = S.habits.filter((h) => h.id !== d.dataset.delhabit); db.del && sb && db.del("habits", d.dataset.delhabit); save(); render(); } return; }
+  if (editing) return;
+  const c = e.target.closest(".habit"); if (!c) return;
+  const day = iso(sel), l = new Set(logOf(day)), id = c.dataset.id;
+  if (l.has(id)) { l.delete(id); sb && db.logOff(id, day); } else { l.add(id); sb && db.logOn(id, day); toast("Boa! Mais um passo."); }
+  S.logs[day] = [...l]; save(); render();
+};
+$("#mood").oninput = (e) => { S.mood[iso(sel)] = +e.target.value; $("#moodVal").textContent = e.target.value; };
+$("#mood").onchange = (e) => { sb && db.mood(iso(sel), +e.target.value); save(); renderTrends(); };
+$("#habitPick").onchange = (e) => { pickId = e.target.value; renderHabit(); };
+$("#rangeSeg").onclick = (e) => { const b = e.target.closest("[data-r]"); if (!b) return; range = b.dataset.r;
+  document.querySelectorAll("#rangeSeg button").forEach((x) => x.classList.toggle("on", x === b)); renderEvo(); };
+$("#noteForm").onsubmit = (e) => { e.preventDefault(); const n = { id: uuid(), habitId: pickId, date: iso(new Date()), text: new FormData(e.target).get("text") };
+  S.notes.push(n); sb && db.note(n); e.target.reset(); save(); renderHabit(); toast("Nota salva"); };
+$("#delHabit").onclick = () => { if (confirm("Remover este hábito e o histórico dele?")) { const id = pickId; S.habits = S.habits.filter((h) => h.id !== id); pickId = "all"; sb && db.del("habits", id); save(); render(); } };
+$("#habitForm").onsubmit = (e) => { e.preventDefault(); const f = new FormData(e.target);
+  const h = { id: uuid(), name: f.get("name"), icon: pickedIcon(e.target, "habit"), minutes: +f.get("minutes") || 10, dreamId: f.get("dreamId") };
+  S.habits.push(h); sb && db.habit(h); e.target.reset(); save(); render(); toast("Hábito criado"); };
+$("#dreamForm").onsubmit = (e) => { e.preventDefault(); const f = new FormData(e.target);
+  const d = { id: uuid(), name: f.get("name"), icon: pickedIcon(e.target, "dream"), why: f.get("why") }; S.dreams.push(d); sb && db.dream(d); e.target.reset(); save(); render(); };
+$("#goalForm").onsubmit = (e) => { e.preventDefault(); const f = new FormData(e.target);
+  const g = { id: uuid(), name: f.get("name"), icon: pickedIcon(e.target, "goal"), target: +f.get("target"), dreamId: f.get("dreamId") }; S.goals.push(g); sb && db.goal(g); e.target.reset(); save(); render(); };
+$("#dreamList").onclick = (e) => { const b = e.target.closest("[data-deldream]");
+  if (b && confirm("Remover sonho?")) { S.dreams = S.dreams.filter((d) => d.id !== b.dataset.deldream); S.habits.forEach((h) => h.dreamId === b.dataset.deldream && (h.dreamId = "")); sb && db.del("dreams", b.dataset.deldream); save(); render(); } };
+$("#savingsList").onclick = (e) => { const b = e.target.closest("[data-delgoal]");
+  if (b && confirm("Remover meta e depósitos?")) { S.goals = S.goals.filter((g) => g.id !== b.dataset.delgoal); S.deposits = S.deposits.filter((d) => d.goalId !== b.dataset.delgoal); sb && db.del("goals", b.dataset.delgoal); save(); render(); } };
+$("#savingsList").addEventListener("submit", (e) => { e.preventDefault(); const f = e.target.closest("[data-goal]"); if (!f) return;
+  const v = +f.querySelector("input").value; if (!(v > 0)) return;
+  const d = { id: uuid(), goalId: f.dataset.goal, amount: v, date: iso(new Date()) }; S.deposits.push(d); sb && db.deposit(d); save(); render(); toast("Mais perto do sonho"); });
+$("#exportBtn").onclick = () => { const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(S, null, 2)], { type: "application/json" })); a.download = "rumo-aos-sonhos-backup.json"; a.click(); };
+$("#importFile").onchange = async (e) => { if (sb) { alert("A importação está disponível só no modo local. Na nuvem seus dados já ficam salvos."); return; }
+  try { S = Object.assign(defaults(), JSON.parse(await e.target.files[0].text())); save(); render(); toast("Importado"); } catch { alert("Arquivo inválido."); } };
+
+/* ---------- autenticação ---------- */
+function showAuth() { $("#app").hidden = true; $("#auth").hidden = false; }
+async function enter() {
+  $("#auth").hidden = true; $("#app").hidden = false; $("#logoutBtn").hidden = false;
+  try { await loadCloud(); } catch (e) { toast("Erro ao carregar: " + e.message); }
+  render();
+}
+function msg(t, ok) { const m = $("#authMsg"); m.textContent = t; m.className = "authmsg" + (ok ? " ok" : ""); }
+if (sb) {
+  $("#authForm").onsubmit = async (e) => { e.preventDefault(); msg("Entrando…", true); const f = new FormData(e.target);
+    const { data, error } = await sb.auth.signInWithPassword({ email: f.get("email"), password: f.get("password") });
+    if (error) return msg(error.message === "Invalid login credentials" ? "E-mail ou senha incorretos." : error.message);
+    user = data.user; enter(); };
+  $("#btnSignup").onclick = async () => { const f = new FormData($("#authForm")); msg("Criando conta…", true);
+    const { data, error } = await sb.auth.signUp({ email: f.get("email"), password: f.get("password"), options: { data: { name: f.get("name") || "" } } });
+    if (error) return msg(error.message);
+    if (data.session) { user = data.user; enter(); } else msg("Conta criada! Confirme o e-mail que enviamos e depois entre.", true); };
+  $("#logoutBtn").onclick = async () => { await sb.auth.signOut(); user = null; S = defaults(); showAuth(); };
+}
+
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js");
+
+/* ---------- início ---------- */
+(async function boot() {
+  paintIcons(); iconPickers();
+  if (!sb) {
+    try { const r = localStorage.getItem(KEY); if (r) S = Object.assign(defaults(), JSON.parse(r)); } catch (e) {}
+    $("#banner").hidden = false; $("#app").hidden = false; render(); return;
+  }
+  const { data } = await sb.auth.getSession();
+  if (data.session) { user = data.session.user; enter(); } else showAuth();
+})();
