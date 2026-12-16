@@ -1,9 +1,11 @@
--- Rumo aos Sonhos: schema do Supabase
+﻿-- Rumo aos Sonhos: schema do Supabase
 -- Cole tudo no Supabase > SQL Editor > New query > Run.
 
 create table if not exists public.profiles (
   user_id uuid primary key references auth.users(id) on delete cascade,
   daily_minutes int not null default 60,
+  display_name text,
+  avatar text,
   created_at timestamptz not null default now()
 );
 
@@ -31,6 +33,7 @@ create table if not exists public.habit_logs (
   user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
   habit_id uuid not null references public.habits(id) on delete cascade,
   day date not null,
+  minutes int,
   created_at timestamptz not null default now(),
   unique (habit_id, day)
 );
@@ -71,7 +74,7 @@ create table if not exists public.deposits (
   created_at timestamptz not null default now()
 );
 
--- Segurança: cada usuária só enxerga e altera os próprios dados.
+-- SeguranÃ§a: cada usuÃ¡ria sÃ³ enxerga e altera os prÃ³prios dados.
 do $$
 declare t text;
 begin
@@ -82,3 +85,4 @@ begin
     execute format('create policy "own rows" on public.%I for all using (user_id = auth.uid()) with check (user_id = auth.uid())', t);
   end loop;
 end $$;
+

@@ -34,7 +34,7 @@
     <!-- HOJE -->
     <section id="v-home" class="view active">
       <header class="greet">
-        <div class="avatar" id="avatar"></div>
+        <button class="avatar" id="avatar" title="Editar perfil"></button>
         <div class="gtxt"><small id="dateTxt"></small><div id="greet"></div></div>
         <button class="iconbtn" id="logoutBtn" title="Sair" hidden><i data-ic="logout"></i></button>
       </header>
@@ -108,7 +108,7 @@
       <h2 class="title">Minha evolução</h2>
       <div class="card hero">
         <div class="ring2"><span id="ringPct">0%</span></div>
-        <div><span class="tag" id="momTag">Começando</span><h3>Momentum</h3><small>Últimos 30 dias</small>
+        <div><span class="tag" id="momTag">Começando</span><h3>Ritmo dos últimos 30 dias</h3><small id="momTxt"></small>
           <div class="bar light"><div id="momBar"></div></div></div>
       </div>
 
@@ -160,6 +160,7 @@
     <button data-v="dreams"><i data-ic="globe"></i><span>Sonhos</span></button>
   </nav>
 </div>
+<div id="sheet" class="sheet" hidden><div class="sheetbox" id="sheetBox"></div></div>
 <div id="toast"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>

@@ -31,7 +31,7 @@ function defaults() {
     ],
     logs: {}, mood: {}, notes: [],
     goals: [{ id: uuid(), icon: "plane", name: "Fundo para a mudança", target: 50000, dreamId: d1 }],
-    deposits: [], dailyMinutes: 60,
+    deposits: [], dailyMinutes: 60, mins: {}, displayName: "", avatar: "",
   };
 }
 let S = defaults(), sel = new Date(), pickId = "all", editing = false, range = "w";
@@ -46,10 +46,10 @@ const db = {
   deposit: (d) => run(sb.from("deposits").insert({ id: d.id, user_id: user.id, goal_id: d.goalId, amount: d.amount, day: d.date })),
   note: (n) => run(sb.from("notes").insert({ id: n.id, user_id: user.id, habit_id: nul(n.habitId === "all" ? null : n.habitId), day: n.date, text: n.text })),
   mood: (day, v) => run(sb.from("moods").upsert({ user_id: user.id, day, value: v })),
-  logOn: (habitId, day) => run(sb.from("habit_logs").upsert({ user_id: user.id, habit_id: habitId, day }, { onConflict: "habit_id,day" })),
+  logOn: (habitId, day, minutes) => run(sb.from("habit_logs").upsert(minutes === undefined ? { user_id: user.id, habit_id: habitId, day } : { user_id: user.id, habit_id: habitId, day, minutes }, { onConflict: "habit_id,day" })),
   logOff: (habitId, day) => run(sb.from("habit_logs").delete().eq("habit_id", habitId).eq("day", day)),
   del: (table, id) => run(sb.from(table).delete().eq("id", id)),
-  profile: () => run(sb.from("profiles").upsert({ user_id: user.id, daily_minutes: S.dailyMinutes })),
+  profile: () => run(sb.from("profiles").upsert({ user_id: user.id, daily_minutes: S.dailyMinutes, display_name: S.displayName || null, avatar: S.avatar || null })),
 };
 async function fetchAll(table) {
   let out = [], from = 0;
@@ -71,15 +71,16 @@ async function loadCloud() {
     habits: hb.map((r) => ({ id: r.id, name: r.name, icon: r.icon, minutes: r.minutes, dreamId: r.dream_id || "" })),
     logs: {}, mood: {}, notes: nt.map((r) => ({ id: r.id, habitId: r.habit_id || "all", date: r.day, text: r.text })),
     goals: gl.map((r) => ({ id: r.id, name: r.name, icon: r.icon, target: +r.target, dreamId: r.dream_id || "" })),
-    deposits: dp.map((r) => ({ id: r.id, goalId: r.goal_id, amount: +r.amount, date: r.day })), dailyMinutes: pf[0].daily_minutes };
-  lg.forEach((r) => (S.logs[r.day] ||= []).push(r.habit_id)); md.forEach((r) => (S.mood[r.day] = r.value));
+    deposits: dp.map((r) => ({ id: r.id, goalId: r.goal_id, amount: +r.amount, date: r.day })), dailyMinutes: pf[0].daily_minutes, mins: {}, displayName: pf[0].display_name || "", avatar: pf[0].avatar || "" };
+  lg.forEach((r) => { (S.logs[r.day] ||= []).push(r.habit_id); if (r.minutes != null) (S.mins[r.day] ||= {})[r.habit_id] = r.minutes; }); md.forEach((r) => (S.mood[r.day] = r.value));
 }
 
 /* ---------- datas e métricas ---------- */
 const iso = (d) => { const x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 10); };
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
 const logOf = (day) => (S.logs[day] || []).filter((id) => S.habits.some((h) => h.id === id));
-const minsOf = (day) => S.habits.filter((h) => logOf(day).includes(h.id)).reduce((a, h) => a + (h.minutes || 0), 0);
+const minOf = (day, h) => S.mins?.[day]?.[h.id] ?? h.minutes ?? 0;
+const minsOf = (day) => S.habits.filter((h) => logOf(day).includes(h.id)).reduce((a, h) => a + minOf(day, h), 0);
 const rateOf = (day) => (S.habits.length ? logOf(day).length / S.habits.length : 0);
 const didDay = (day, id) => (id === "all" ? logOf(day).length > 0 : logOf(day).includes(id));
 const goalSaved = (id) => S.deposits.filter((d) => d.goalId === id).reduce((a, d) => a + d.amount, 0);
@@ -110,7 +111,7 @@ const pickedIcon = (form, kind) => form.querySelector(`input[name="icon-${kind}"
 function renderHome() {
   const day = iso(sel), today = iso(new Date()), now = new Date();
   const name = userName();
-  $("#avatar").textContent = name.charAt(0).toUpperCase();
+  fillAvatar($("#avatar"), S.avatar, name);
   $("#dateTxt").textContent = now.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
   const h = now.getHours(); $("#greet").textContent = (h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite") + ", " + name;
   const mon = addDays(now, -((now.getDay() + 6) % 7));
@@ -130,13 +131,18 @@ function renderHome() {
   $("#habitList").innerHTML = S.habits.map((hb, i) => {
     const dr = S.dreams.find((d) => d.id === hb.dreamId), ok = logOf(day).includes(hb.id);
     return `<div class="card habit ${ok ? "done" : ""}" data-id="${hb.id}">${tile(hb.icon, i)}
-      <div class="info"><div class="name">${esc(hb.name)}</div><div class="sub">${hb.minutes} min${dr ? " · " + esc(dr.name) : ""}</div></div>
+      <div class="info"><div class="name">${esc(hb.name)}</div><div class="sub">${dr ? esc(dr.name) : "Sem sonho vinculado"}</div></div>${editing ? "" : timeChip(day, hb)}
       ${editing ? `<button class="del" data-delhabit="${hb.id}" title="Remover">${ic("trash")}</button>` : `<div class="check">${ic("check")}</div>`}</div>`;
   }).join("") || '<p class="muted">Nenhum hábito ainda.</p>';
   $("#weekPills").innerHTML = last7.map((d) => { const k = iso(d);
     return `<div class="${k === today ? "today" : ""}"><i style="height:${Math.max(14, rateOf(k) * 84)}px"></i>${"DSTQQSS"[d.getDay()]}</div>`; }).join("");
 }
-function userName() { return (user?.user_metadata?.name || user?.email?.split("@")[0] || "você").replace(/^./, (c) => c.toUpperCase()); }
+function userName() { return (S.displayName || user?.user_metadata?.name || user?.email?.split("@")[0] || "você").replace(/^./, (c) => c.toUpperCase()); }
+function fillAvatar(el, src, name) {
+  el.replaceChildren();
+  if (src && src.startsWith("data:image/")) { const im = new Image(); im.src = src; im.alt = ""; el.appendChild(im); } else el.textContent = name.charAt(0).toUpperCase();
+}
+function timeChip(day, h) { const v = minOf(day, h); return `<button class="timechip ${v !== h.minutes ? "mod" : ""}" data-time="${h.id}" title="Ajustar tempo">${ic("clock")}${v}m</button>`; }
 
 /* ---------- HÁBITO ---------- */
 function renderHabit() {
@@ -182,15 +188,14 @@ function renderEvo() {
 }
 function renderTrends() {
   const days = [...Array(30)].map((_, i) => iso(addDays(new Date(), -i)));
-  const mom = Math.round((days.reduce((a, d) => a + rateOf(d), 0) / 30) * 100);
-  $("#ringPct").textContent = mom + "%"; $("#momBar").style.width = mom + "%"; $("#momTag").textContent = mom >= 70 ? "Em alta" : mom >= 40 ? "Estável" : "Começando";
+  renderRhythm();
   const all = Object.keys(S.logs);
   $("#totHours").textContent = fmtMin(all.reduce((a, d) => a + minsOf(d), 0)); $("#totDays").textContent = all.filter((d) => logOf(d).length).length;
   $("#avgFocus").textContent = fmtMin(days.reduce((a, d) => a + minsOf(d), 0) / 30);
   const mv = days.map((d) => S.mood[d]).filter(Boolean); $("#avgMood").textContent = mv.length ? (mv.reduce((a, b) => a + b, 0) / mv.length).toFixed(1) : "–";
   renderEvo();
   const colors = ["#4f35c9", "#8c6df2", "#b6a6f7", "#d9cffc"], per = S.dreams.map((d) => ({ d, m: 0 }));
-  days.forEach((day) => S.habits.filter((h) => logOf(day).includes(h.id)).forEach((h) => { const x = per.find((p) => p.d.id === h.dreamId); if (x) x.m += h.minutes || 0; }));
+  days.forEach((day) => S.habits.filter((h) => logOf(day).includes(h.id)).forEach((h) => { const x = per.find((p) => p.d.id === h.dreamId); if (x) x.m += minOf(day, h); }));
   const tot = per.reduce((a, p) => a + p.m, 0); let acc = 0;
   $("#donut").style.background = tot ? `conic-gradient(${per.map((p, i) => { const s = acc; acc += (p.m / tot) * 100; return `${colors[i % 4]} ${s}% ${acc}%`; }).join(",")})` : "#efecfa";
   $("#donutTxt").textContent = fmtMin(tot);
@@ -229,12 +234,13 @@ document.querySelectorAll(".bottom button").forEach((b) => (b.onclick = () => {
 $("#weekChips").onclick = (e) => { const c = e.target.closest("[data-day]"); if (c) { sel = new Date(c.dataset.day + "T12:00"); render(); } };
 $("#editBtn").onclick = () => { editing = !editing; renderHome(); };
 $("#habitList").onclick = (e) => {
+  const tc = e.target.closest("[data-time]"); if (tc) return openTime(tc.dataset.time);
   const d = e.target.closest("[data-delhabit]");
   if (d) { if (confirm("Remover este hábito e o histórico dele?")) { S.habits = S.habits.filter((h) => h.id !== d.dataset.delhabit); db.del && sb && db.del("habits", d.dataset.delhabit); save(); render(); } return; }
   if (editing) return;
   const c = e.target.closest(".habit"); if (!c) return;
   const day = iso(sel), l = new Set(logOf(day)), id = c.dataset.id;
-  if (l.has(id)) { l.delete(id); sb && db.logOff(id, day); } else { l.add(id); sb && db.logOn(id, day); toast("Boa! Mais um passo."); }
+  if (l.has(id)) { l.delete(id); if (S.mins[day]) delete S.mins[day][id]; sb && db.logOff(id, day); } else { l.add(id); sb && db.logOn(id, day); toast("Boa! Mais um passo."); }
   S.logs[day] = [...l]; save(); render();
 };
 $("#mood").oninput = (e) => { S.mood[iso(sel)] = +e.target.value; $("#moodVal").textContent = e.target.value; };
@@ -263,6 +269,72 @@ $("#exportBtn").onclick = () => { const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([JSON.stringify(S, null, 2)], { type: "application/json" })); a.download = "rumo-aos-sonhos-backup.json"; a.click(); };
 $("#importFile").onchange = async (e) => { if (sb) { alert("A importação está disponível só no modo local. Na nuvem seus dados já ficam salvos."); return; }
   try { S = Object.assign(defaults(), JSON.parse(await e.target.files[0].text())); save(); render(); toast("Importado"); } catch { alert("Arquivo inválido."); } };
+
+/* ---------- ritmo (antigo momentum) ---------- */
+function avgRate(offset) {
+  const fd = firstDay(); if (!fd) return null;
+  const ds = [...Array(30)].map((_, i) => iso(addDays(new Date(), -(offset + i)))).filter((d) => d >= fd);
+  return ds.length ? (ds.reduce((a, d) => a + rateOf(d), 0) / ds.length) * 100 : null;
+}
+function renderRhythm() {
+  const cur = avgRate(0), prev = avgRate(30), c = Math.round(cur ?? 0);
+  $("#ringPct").textContent = c + "%"; $("#momBar").style.width = c + "%";
+  let tag = "Começando", cmp = "Ainda não há 30 dias anteriores para comparar.";
+  if (prev !== null) { const diff = Math.round(cur - prev); tag = diff >= 5 ? "Subindo" : diff <= -5 ? "Caindo" : "Estável";
+    cmp = diff === 0 ? "Igual aos 30 dias anteriores." : `${diff > 0 ? "+" : ""}${diff} pontos em relação aos 30 dias anteriores.`; }
+  else if (cur !== null) tag = c >= 70 ? "Ótimo início" : "Em construção";
+  $("#momTag").textContent = tag;
+  $("#momTxt").textContent = `Você concluiu ${c}% dos hábitos planejados. ${cmp}`;
+}
+
+/* ---------- janelas (tempo do dia e perfil) ---------- */
+function openSheet(html) { $("#sheetBox").innerHTML = html; $("#sheet").hidden = false; }
+function closeSheet() { $("#sheet").hidden = true; }
+$("#sheet").onclick = (e) => { if (e.target.id === "sheet") closeSheet(); };
+
+function openTime(id) {
+  const h = S.habits.find((x) => x.id === id), day = iso(sel); if (!h) return;
+  openSheet(`<h3>${esc(h.name)}</h3><small class="muted">Quanto tempo você fez neste dia? Padrão: ${h.minutes} min</small>
+    <div class="stepper"><button type="button" data-step="-5">−5</button><input id="tmVal" type="number" min="0" max="600" value="${minOf(day, h)}"><button type="button" data-step="5">+5</button></div>
+    <div class="chips">${[10, 15, 20, 30, 45, 60].map((m) => `<button type="button" class="soft" data-set="${m}">${m}m</button>`).join("")}</div>
+    <button class="primary full" id="tmSave">Salvar e concluir</button>
+    <button class="ghost" id="tmReset">Voltar ao padrão (${h.minutes} min)</button>`);
+  const inp = $("#tmVal");
+  $("#sheetBox").onclick = (e) => { const st = e.target.closest("[data-step]"), se = e.target.closest("[data-set]");
+    if (st) inp.value = Math.max(0, (+inp.value || 0) + +st.dataset.step); if (se) inp.value = se.dataset.set; };
+  $("#tmSave").onclick = () => { setMinutes(h, day, Math.max(0, Math.min(600, Math.round(+inp.value || 0)))); closeSheet(); };
+  $("#tmReset").onclick = () => { setMinutes(h, day, null); closeSheet(); };
+}
+function setMinutes(h, day, m) {
+  const l = new Set(logOf(day)), was = l.has(h.id);
+  S.mins[day] ||= {};
+  if (m === null) delete S.mins[day][h.id]; else S.mins[day][h.id] = m;
+  if (m === null && !was) { save(); render(); return; }
+  l.add(h.id); S.logs[day] = [...l];
+  sb && db.logOn(h.id, day, m); save(); render(); toast("Tempo atualizado");
+}
+
+function resizeImage(file, size = 256) {
+  return new Promise((res, rej) => { const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => { const c = document.createElement("canvas"); c.width = c.height = size; const s = Math.min(img.width, img.height);
+      c.getContext("2d").drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, size, size); URL.revokeObjectURL(url); res(c.toDataURL("image/jpeg", 0.85)); };
+    img.onerror = rej; img.src = url; });
+}
+function openProfile() {
+  let photo = S.avatar || "";
+  openSheet(`<h3>Meu perfil</h3><div class="pavatar avatar" id="pPrev"></div>
+    <div class="row" style="justify-content:center"><label class="soft btn">${ic("upload")} Trocar foto<input type="file" id="pFile" accept="image/*" hidden></label><button type="button" class="soft" id="pRemove">Remover foto</button></div>
+    <label class="lbl">Nome<input id="pName" maxlength="30" value="${esc(userName())}"></label>
+    <label class="lbl">Meta diária de estudo (minutos)<input id="pGoal" type="number" min="5" step="5" value="${S.dailyMinutes}"></label>
+    <button class="primary full" id="pSave">Salvar</button>`);
+  const prev = () => fillAvatar($("#pPrev"), photo, $("#pName").value || "?"); prev();
+  $("#pName").oninput = prev;
+  $("#pFile").onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { photo = await resizeImage(f); prev(); } catch { toast("Não consegui ler essa imagem"); } };
+  $("#pRemove").onclick = () => { photo = ""; prev(); };
+  $("#pSave").onclick = () => { S.displayName = $("#pName").value.trim(); S.avatar = photo; S.dailyMinutes = Math.max(5, +$("#pGoal").value || 60);
+    sb && db.profile(); save(); render(); closeSheet(); toast("Perfil atualizado"); };
+}
+$("#avatar").onclick = openProfile;
 
 /* ---------- autenticação ---------- */
 function showAuth() { $("#app").hidden = true; $("#auth").hidden = false; }
