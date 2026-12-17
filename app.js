@@ -386,7 +386,7 @@ function openInstallSheet() {
   if (deferredInstall) {
     openSheet(`
       <div class="inst-hero">
-        <div class="logo">${ic("phone")}</div>
+        <img src="icon-192.png?v=11" alt="" width="64" height="64" class="inst-appico">
         <h3>Baixar Rumo aos Sonhos</h3>
         <small class="muted">Instale na tela inicial para abrir em tela cheia como aplicativo.</small>
       </div>
@@ -405,7 +405,7 @@ function openInstallSheet() {
   if (isIOS()) {
     openSheet(`
       <div class="inst-hero">
-        <div class="logo">${ic("phone")}</div>
+        <img src="icon-192.png?v=11" alt="" width="64" height="64" class="inst-appico">
         <h3>Instalar no iPhone</h3>
         <small class="muted">Leva 5 segundos pelo Safari:</small>
       </div>
@@ -418,7 +418,7 @@ function openInstallSheet() {
   } else {
     openSheet(`
       <div class="inst-hero">
-        <div class="logo">${ic("phone")}</div>
+        <img src="icon-192.png?v=11" alt="" width="64" height="64" class="inst-appico">
         <h3>Instalar aplicativo</h3>
         <small class="muted">Adicione à sua tela inicial:</small>
       </div>

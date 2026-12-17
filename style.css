@@ -294,3 +294,6 @@ summary:hover{opacity:.82;transform:translateX(2px)}
 @media (max-height:680px){
   .auth-bunny{width:64px;max-width:64px}
 }
+
+.inst-ico{object-fit:cover;border:1px solid rgba(138,21,56,.12)}
+.inst-appico{width:64px;height:64px;border-radius:18px;object-fit:cover;box-shadow:0 6px 18px rgba(138,21,56,.16);border:1px solid rgba(138,21,56,.1)}
