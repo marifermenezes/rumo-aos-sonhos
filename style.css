@@ -277,3 +277,11 @@ summary:hover{opacity:.82;transform:translateX(2px)}
 .inst-step{display:flex;align-items:center;gap:12px;background:#fff8fa;border:1px solid var(--line);border-radius:16px;padding:11px 12px}
 .inst-step div{display:flex;flex-direction:column;gap:2px}
 .inst-step b{font-size:.85rem}
+
+/* ===== Coelhinho na tela de Login/Cadastro ===== */
+.auth-bunny{
+  width:132px;height:auto;margin:0 auto 2px;display:block;
+  pointer-events:none;user-select:none;
+}
+.authcard h2,.auth-sub{text-align:center}
+.auth-sub{margin-bottom:4px!important;font-size:.86rem}
