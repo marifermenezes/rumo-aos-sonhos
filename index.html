@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@300;400;600;700&family=Pinyon+Script&family=Playfair+Display:ital,wght@0,500;0,700;1,500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=12">
 <link rel="manifest" href="manifest.json?v=11">
 <meta name="theme-color" content="#5f0d27">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -73,7 +73,7 @@
 
       <details class="card add"><summary><i data-ic="plus"></i> Novo hábito</summary>
         <form id="habitForm" class="form">
-          <input name="name" placeholder="Ex.: Ouvir podcast em inglês" required>
+          <input name="name" placeholder="Ex.: Ler 15 páginas, Meditar, Treinar..." required>
           <input name="minutes" type="number" min="1" value="15" style="max-width:90px" title="Minutos">
           <select name="dreamId" id="habitDream"></select>
           <div class="icons" data-pick="habit"></div>
@@ -180,13 +180,13 @@
       <h2 class="title">Sonhos & economias</h2>
       <div id="dreamList"></div>
       <details class="card add"><summary><i data-ic="plus"></i> Novo sonho</summary>
-        <form id="dreamForm" class="form"><input name="name" placeholder="Nome do sonho" required>
+        <form id="dreamForm" class="form"><input name="name" placeholder="Ex.: Viagem dos sonhos, Novo idioma..." required>
           <textarea name="why" placeholder="Por que esse sonho é importante pra você?"></textarea>
           <div class="icons" data-pick="dream"></div><button class="primary">Adicionar</button></form></details>
       <h3 class="pad">Economias</h3>
       <div id="savingsList"></div>
       <details class="card add"><summary><i data-ic="plus"></i> Nova meta de economia</summary>
-        <form id="goalForm" class="form"><input name="name" placeholder="Ex.: Fundo para mudança" required>
+        <form id="goalForm" class="form"><input name="name" placeholder="Ex.: Reserva de emergência, Viagem..." required>
           <input name="target" type="number" min="1" step="0.01" placeholder="Valor alvo (R$)" required>
           <select name="dreamId" id="goalDream"></select>
           <div class="icons" data-pick="goal"></div><button class="primary">Criar meta</button></form></details>
@@ -205,8 +205,8 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="icons.js?v=11"></script>
-<script src="decor.js?v=11"></script>
-<script src="app.js?v=11"></script>
+<script src="icons.js?v=12"></script>
+<script src="decor.js?v=12"></script>
+<script src="app.js?v=12"></script>
 </body>
 </html>

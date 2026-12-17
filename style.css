@@ -297,3 +297,12 @@ summary:hover{opacity:.82;transform:translateX(2px)}
 
 .inst-ico{object-fit:cover;border:1px solid rgba(138,21,56,.12)}
 .inst-appico{width:64px;height:64px;border-radius:18px;object-fit:cover;box-shadow:0 6px 18px rgba(138,21,56,.16);border:1px solid rgba(138,21,56,.1)}
+
+/* ===== Cartões de estado vazio (conta nova zerada) ===== */
+.card.empty{
+  text-align:center;border:1.5px dashed var(--p2);background:rgba(255,255,255,.72);
+  box-shadow:none;display:flex;flex-direction:column;gap:5px;padding:18px 16px;
+}
+.card.empty b{font-family:var(--serif);font-weight:500;font-size:.98rem;color:var(--p)}
+.card.empty small{line-height:1.45;font-size:.75rem}
+.card.empty small b{font-family:var(--sans);font-size:inherit;font-weight:700}

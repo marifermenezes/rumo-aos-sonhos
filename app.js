@@ -17,20 +17,11 @@ const sb = cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY && window.supabase ? window
 let user = null;
 
 function defaults() {
-  const d1 = uuid(), d2 = uuid();
   return {
-    dreams: [
-      { id: d1, icon: "globe", name: "Morar em outro país", why: "Viver uma nova cultura e ter novas oportunidades." },
-      { id: d2, icon: "landmark", name: "Ser efetivada no banco", why: "Segurança, reconhecimento e carreira sólida." },
-    ],
-    habits: [
-      { id: uuid(), icon: "mic", name: "Inglês: conversação", minutes: 15, dreamId: d1 },
-      { id: uuid(), icon: "languages", name: "Inglês: aula / diário", minutes: 15, dreamId: d1 },
-      { id: uuid(), icon: "cpu", name: "IA: tópico do roadmap", minutes: 20, dreamId: d2 },
-      { id: uuid(), icon: "code", name: "Java / lógica", minutes: 20, dreamId: d2 },
-    ],
+    dreams: [],
+    habits: [],
     logs: {}, mood: {}, notes: [],
-    goals: [{ id: uuid(), icon: "plane", name: "Fundo para a mudança", target: 50000, dreamId: d1 }],
+    goals: [],
     deposits: [], dailyMinutes: 60, mins: {}, displayName: "", avatar: "",
   };
 }
@@ -62,16 +53,16 @@ async function fetchAll(table) {
 }
 async function loadCloud() {
   const [dr, hb, lg, md, nt, gl, dp, pf] = await Promise.all(["dreams", "habits", "habit_logs", "moods", "notes", "goals", "deposits", "profiles"].map(fetchAll));
-  if (!pf.length) { // primeiro acesso: cria perfil e dados iniciais
-    S = defaults(); await run(sb.from("profiles").upsert({ user_id: user.id, daily_minutes: 60 }));
-    for (const d of S.dreams) await db.dream(d); for (const h of S.habits) await db.habit(h); for (const g of S.goals) await db.goal(g);
+  if (!pf.length && !dr.length && !hb.length && !gl.length) {
+    S = defaults();
+    await run(sb.from("profiles").upsert({ user_id: user.id, daily_minutes: 60 }));
     return;
   }
   S = { dreams: dr.map((r) => ({ id: r.id, name: r.name, icon: r.icon, why: r.why })),
     habits: hb.map((r) => ({ id: r.id, name: r.name, icon: r.icon, minutes: r.minutes, dreamId: r.dream_id || "" })),
     logs: {}, mood: {}, notes: nt.map((r) => ({ id: r.id, habitId: r.habit_id || "all", date: r.day, text: r.text })),
     goals: gl.map((r) => ({ id: r.id, name: r.name, icon: r.icon, target: +r.target, dreamId: r.dream_id || "" })),
-    deposits: dp.map((r) => ({ id: r.id, goalId: r.goal_id, amount: +r.amount, date: r.day })), dailyMinutes: pf[0].daily_minutes, mins: {}, displayName: pf[0].display_name || "", avatar: pf[0].avatar || "" };
+    deposits: dp.map((r) => ({ id: r.id, goalId: r.goal_id, amount: +r.amount, date: r.day })), dailyMinutes: pf[0]?.daily_minutes ?? 60, mins: {}, displayName: pf[0]?.display_name || "", avatar: pf[0]?.avatar || "" };
   lg.forEach((r) => { (S.logs[r.day] ||= []).push(r.habit_id); if (r.minutes != null) (S.mins[r.day] ||= {})[r.habit_id] = r.minutes; }); md.forEach((r) => (S.mood[r.day] = r.value));
 }
 
@@ -128,12 +119,13 @@ function renderHome() {
   $("#mood").value = S.mood[day] || 5; $("#moodVal").textContent = S.mood[day] || "–";
   $("#listTitle").textContent = day === today ? "Hoje" : sel.toLocaleDateString("pt-BR", { day: "numeric", month: "long" });
   $("#editBtn").textContent = editing ? "Concluir" : "Editar";
+  $("#editBtn").hidden = !S.habits.length && !editing;
   $("#habitList").innerHTML = S.habits.map((hb, i) => {
     const dr = S.dreams.find((d) => d.id === hb.dreamId), ok = logOf(day).includes(hb.id);
     return `<div class="card habit ${ok ? "done" : ""}" data-id="${hb.id}">${tile(hb.icon, i)}
       <div class="info"><div class="name">${esc(hb.name)}</div><div class="sub">${dr ? esc(dr.name) : "Sem sonho vinculado"}</div></div>${editing ? "" : timeChip(day, hb)}
       ${editing ? `<button class="del" data-delhabit="${hb.id}" title="Remover">${ic("trash")}</button>` : `<div class="check">${ic("check")}</div>`}</div>`;
-  }).join("") || '<p class="muted">Nenhum hábito ainda.</p>';
+  }).join("") || `<div class="card empty"><b>Sua rotina começa aqui</b><small class="muted">Abra <b>+ Novo hábito</b> abaixo para criar o primeiro.<br>Ex.: <i>Ler 15 min · Treinar · Meditar · Estudar</i></small></div>`;
   $("#weekPills").innerHTML = last7.map((d) => { const k = iso(d);
     return `<div class="${k === today ? "today" : ""}"><i style="height:${Math.max(14, rateOf(k) * 84)}px"></i>${"DSTQQSS"[d.getDay()]}</div>`; }).join("");
 }
@@ -199,7 +191,7 @@ function renderTrends() {
   const tot = per.reduce((a, p) => a + p.m, 0); let acc = 0;
   $("#donut").style.background = tot ? `conic-gradient(${per.map((p, i) => { const s = acc; acc += (p.m / tot) * 100; return `${colors[i % 4]} ${s}% ${acc}%`; }).join(",")})` : "#fbe6ed";
   $("#donutTxt").textContent = fmtMin(tot);
-  $("#donutLegend").innerHTML = per.map((p, i) => `<div class="lg"><i style="background:${colors[i % 4]}"></i><span>${esc(p.d.name)}<br><small>${fmtMin(p.m)}</small></span></div>`).join("");
+  $("#donutLegend").innerHTML = per.map((p, i) => `<div class="lg"><i style="background:${colors[i % 4]}"></i><span>${esc(p.d.name)}<br><small>${fmtMin(p.m)}</small></span></div>`).join("") || '<small class="muted">Cadastre um sonho e vincule seus hábitos para ver a divisão do tempo.</small>';
 }
 
 /* ---------- SONHOS ---------- */
@@ -210,7 +202,7 @@ function renderDreams() {
     const p = total ? Math.round((done / total) * 100) : 0;
     return `<div class="card"><div class="dhead">${tile(d.icon, i)}<strong>${esc(d.name)}</strong><button class="del" data-deldream="${d.id}">${ic("trash")}</button></div>
       <small class="muted">${esc(d.why)}</small><div class="row between" style="margin-top:10px"><small>Constância · 30 dias</small><b>${p}%</b></div>
-      <div class="bar pale"><div style="width:${p}%"></div></div><small class="muted">${hs.length} hábito(s) vinculado(s)</small></div>`; }).join("");
+      <div class="bar pale"><div style="width:${p}%"></div></div><small class="muted">${hs.length} hábito(s) vinculado(s)</small></div>`; }).join("") || `<div class="card empty"><b>Nenhum sonho cadastrado</b><small class="muted">Adicione seus objetivos em <b>+ Novo sonho</b> abaixo.<br>Ex.: <i>Fazer uma viagem · Aprender um idioma · Nova carreira</i></small></div>`;
   $("#savingsList").innerHTML = S.goals.map((g, i) => {
     const s = goalSaved(g.id), pc = Math.min(100, Math.round((s / g.target) * 100));
     const hist = S.deposits.filter((d) => d.goalId === g.id).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 4);
@@ -218,7 +210,7 @@ function renderDreams() {
       <div class="money" style="margin-top:10px">${brl(s)} <small>de ${brl(g.target)}</small></div><div class="bar pale"><div style="width:${pc}%"></div></div>
       <small class="muted">${pc}% · faltam ${brl(Math.max(0, g.target - s))}</small>
       <form class="dep" data-goal="${g.id}"><input type="number" step="0.01" min="0.01" placeholder="Valor guardado (R$)" required><button class="primary">Guardar</button></form>
-      <div class="hist">${hist.map((d) => `<div><span>${d.date.split("-").reverse().join("/")}</span><span>+ ${brl(d.amount)}</span></div>`).join("")}</div></div>`; }).join("");
+      <div class="hist">${hist.map((d) => `<div><span>${d.date.split("-").reverse().join("/")}</span><span>+ ${brl(d.amount)}</span></div>`).join("")}</div></div>`; }).join("") || `<div class="card empty"><b>Nenhuma meta de economia</b><small class="muted">Crie uma caixinha em <b>+ Nova meta de economia</b> abaixo.<br>Ex.: <i>Reserva de emergência · Viagem de férias · Curso</i></small></div>`;
 }
 
 function render() {
