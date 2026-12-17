@@ -5,14 +5,16 @@ import type { Goal } from "../types/app";
 import { Icon } from "./Icons";
 
 interface Props {
-  goal: Goal;
-  saved: number;
+  goal?: Goal | null;
+  saved?: number;
   onClose: () => void;
 }
 
 const CURRENCIES: CurrencyCode[] = ["BRL", "EUR", "USD", "CAD", "GBP"];
 
-export function SimulatorModal({ goal, saved, onClose }: Props) {
+export function SimulatorModal({ goal, saved = 0, onClose }: Props) {
+  const [target, setTarget] = useState(goal?.target ?? 50000);
+  const [currentSaved, setCurrentSaved] = useState(saved);
   const [monthly, setMonthly] = useState(1000);
   const [rate, setRate] = useState(10);
   const [currency, setCurrency] = useState<CurrencyCode>("EUR");
@@ -25,8 +27,8 @@ export function SimulatorModal({ goal, saved, onClose }: Props) {
     setError("");
     try {
       const res = await runSavingsSimulation({
-        targetAmountBrl: goal.target,
-        currentSavedBrl: saved,
+        targetAmountBrl: Math.max(1, target || 1),
+        currentSavedBrl: Math.max(0, currentSaved || 0),
         monthlyContributionBrl: Math.max(0, monthly || 0),
         annualRatePercent: Math.max(0, rate || 0),
         targetCurrency: currency,
@@ -51,14 +53,27 @@ export function SimulatorModal({ goal, saved, onClose }: Props) {
     <div className="sheet" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="sheetbox">
         <div className="row between">
-          <h3>Simulador · {goal.name}</h3>
+          <h3>{goal ? `Simulador · ${goal.name}` : "Simulador financeiro"}</h3>
           <button type="button" className="inst-x" onClick={onClose} title="Fechar">
             <Icon name="close" />
           </button>
         </div>
-        <small className="muted">
-          Meta: <b>{brl(goal.target)}</b> · Guardado: <b>{brl(saved)}</b>
-        </small>
+        {goal ? (
+          <small className="muted">
+            Meta: <b>{brl(target)}</b> · Guardado: <b>{brl(currentSaved)}</b>
+          </small>
+        ) : (
+          <div className="row2">
+            <label className="lbl">
+              Valor da meta (R$)
+              <input type="number" min={1} step={500} value={target} onChange={(e) => setTarget(Number(e.target.value))} />
+            </label>
+            <label className="lbl">
+              Já guardado (R$)
+              <input type="number" min={0} step={100} value={currentSaved} onChange={(e) => setCurrentSaved(Number(e.target.value))} />
+            </label>
+          </div>
+        )}
 
         <div className="row2">
           <label className="lbl">

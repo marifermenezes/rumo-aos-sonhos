@@ -31,7 +31,7 @@ export function DreamsTab({
   const [goalIcon, setGoalIcon] = useState<IconName>("wallet");
 
   const [depValues, setDepValues] = useState<Record<string, string>>({});
-  const [simGoal, setSimGoal] = useState<Goal | null>(null);
+  const [simGoal, setSimGoal] = useState<Goal | "free" | null>(null);
 
   function submitDream(e: FormEvent) {
     e.preventDefault();
@@ -131,7 +131,12 @@ export function DreamsTab({
         </form>
       </details>
 
-      <h3 className="pad">Economias</h3>
+      <div className="sechead">
+        <h3>Economias</h3>
+        <button type="button" className="soft sm" onClick={() => setSimGoal("free")}>
+          <Icon name="chart" /> Simulador
+        </button>
+      </div>
       <div>
         {state.goals.length === 0 ? (
           <div className="card empty">
@@ -235,8 +240,8 @@ export function DreamsTab({
 
       {simGoal && (
         <SimulatorModal
-          goal={simGoal}
-          saved={goalSaved(state, simGoal.id)}
+          goal={simGoal === "free" ? null : simGoal}
+          saved={simGoal === "free" ? 0 : goalSaved(state, simGoal.id)}
           onClose={() => setSimGoal(null)}
         />
       )}
