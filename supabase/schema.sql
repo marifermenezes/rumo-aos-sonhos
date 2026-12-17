@@ -6,6 +6,7 @@ create table if not exists public.profiles (
   daily_minutes int not null default 60,
   display_name text,
   avatar text,
+  theme jsonb,
   created_at timestamptz not null default now()
 );
 
