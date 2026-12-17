@@ -142,10 +142,13 @@ function renderHabit() {
   $("#habitPick").innerHTML = '<option value="all">Todos os hábitos</option>' + S.habits.map((h) => `<option value="${h.id}" ${h.id === pickId ? "selected" : ""}>${esc(h.name)}</option>`).join("");
   const s = streakOf(pickId);
   $("#hStreak").textContent = s.cur; $("#hBest").textContent = s.best; $("#hTotal").textContent = s.total; $("#hRate").textContent = s.rate + "%";
+  const moodDays = Object.keys(S.mood).filter((k) => S.mood[k] != null && (pickId === "all" || logOf(k).includes(pickId)));
+  $("#hMood").textContent = moodDays.length ? (moodDays.reduce((a, k) => a + S.mood[k], 0) / moodDays.length).toFixed(1) : "–";
   const today = new Date(), first = addDays(today, -(11 * 7 + today.getDay())), cells = [];
   for (let i = 0; i < 84; i++) { const d = addDays(first, i); if (d > today) { cells.push("<i style='visibility:hidden'></i>"); continue; }
     const k = iso(d), r = pickId === "all" ? rateOf(k) : logOf(k).includes(pickId) ? 1 : 0;
-    cells.push(`<i class="c${r === 0 ? 0 : r < 0.34 ? 1 : r < 0.67 ? 2 : r < 1 ? 3 : 4}" title="${k}"></i>`); }
+    const hm = S.mood[k] != null ? ` · Humor ${S.mood[k]}/10` : "";
+    cells.push(`<i class="c${r === 0 ? 0 : r < 0.34 ? 1 : r < 0.67 ? 2 : r < 1 ? 3 : 4}" data-day="${k}" title="${k.split("-").reverse().join("/")}${hm}" role="button" tabindex="0"></i>`); }
   $("#heatmap").innerHTML = cells.join("");
   const notes = S.notes.filter((n) => pickId === "all" || n.habitId === pickId).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8);
   $("#notes").innerHTML = notes.map((n) => { const h = S.habits.find((x) => x.id === n.habitId);
@@ -236,7 +239,9 @@ $("#habitList").onclick = (e) => {
   S.logs[day] = [...l]; save(); render();
 };
 $("#mood").oninput = (e) => { S.mood[iso(sel)] = +e.target.value; $("#moodVal").textContent = e.target.value; };
-$("#mood").onchange = (e) => { sb && db.mood(iso(sel), +e.target.value); save(); renderTrends(); };
+$("#mood").onchange = (e) => { sb && db.mood(iso(sel), +e.target.value); save(); renderHabit(); renderTrends(); };
+$("#heatmap").onclick = (e) => { const c = e.target.closest("[data-day]"); if (c) openDayInfo(c.dataset.day); };
+$("#heatmap").onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { const c = e.target.closest("[data-day]"); if (c) { e.preventDefault(); openDayInfo(c.dataset.day); } } };
 $("#habitPick").onchange = (e) => { pickId = e.target.value; renderHabit(); };
 $("#rangeSeg").onclick = (e) => { const b = e.target.closest("[data-r]"); if (!b) return; range = b.dataset.r;
   document.querySelectorAll("#rangeSeg button").forEach((x) => x.classList.toggle("on", x === b)); renderEvo(); };
@@ -283,6 +288,36 @@ function renderRhythm() {
 function openSheet(html) { $("#sheetBox").innerHTML = html; $("#sheet").hidden = false; }
 function closeSheet() { $("#sheet").hidden = true; }
 $("#sheet").onclick = (e) => { if (e.target.id === "sheet") closeSheet(); };
+
+function openDayInfo(day) {
+  const dt = new Date(day + "T12:00"), label = dt.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
+  const doneIds = logOf(day), mood = S.mood[day], mins = minsOf(day);
+  const hs = pickId === "all" ? S.habits : S.habits.filter((h) => h.id === pickId);
+  const dayNotes = S.notes.filter((n) => n.date === day && (pickId === "all" || n.habitId === pickId));
+  openSheet(`
+    <h3 style="text-transform:capitalize">${esc(label)}</h3>
+    <div class="day-summary">
+      <div class="day-stat"><b>${doneIds.length}/${S.habits.length}</b><small>Hábitos</small></div>
+      <div class="day-stat"><b>${fmtMin(mins)}</b><small>Foco</small></div>
+      <div class="day-stat"><b>${mood != null ? mood + "/10" : "–"}</b><small>Humor</small></div>
+    </div>
+    <div class="day-list">
+      ${hs.map((h) => {
+        const ok = doneIds.includes(h.id);
+        return `<div class="day-item ${ok ? "ok" : ""}">${ic(ok ? "check" : h.icon)}<span>${esc(h.name)}</span><small>${ok ? minOf(day, h) + "m" : "não feito"}</small></div>`;
+      }).join("") || '<small class="muted">Nenhum hábito cadastrado.</small>'}
+    </div>
+    ${dayNotes.length ? `<div class="day-list">${dayNotes.map((n) => `<div class="note" style="margin:0"><small>Nota</small>${esc(n.text)}</div>`).join("")}</div>` : ""}
+    <button type="button" class="primary full" id="goDayBtn">Editar este dia em Hoje</button>
+    <button type="button" class="ghost" id="closeDayBtn">Fechar</button>
+  `);
+  $("#goDayBtn").onclick = () => {
+    sel = dt; closeSheet();
+    document.querySelector('.bottom button[data-v="home"]').click();
+    render();
+  };
+  $("#closeDayBtn").onclick = closeSheet;
+}
 
 function openTime(id) {
   const h = S.habits.find((x) => x.id === id), day = iso(sel); if (!h) return;
