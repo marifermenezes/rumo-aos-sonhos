@@ -254,3 +254,26 @@ summary:hover{opacity:.82;transform:translateX(2px)}
   from{transform:translateY(40px);opacity:.6}
   to{transform:none;opacity:1}
 }
+
+/* ===== Barra e guia de instalação do PWA ===== */
+.installbar{
+  position:relative;z-index:5;max-width:410px;margin:12px auto 0;
+  background:#fff;border:1px solid rgba(138,21,56,.12);border-radius:18px;
+  padding:10px 12px;display:flex;align-items:center;gap:10px;
+  box-shadow:0 8px 24px rgba(138,21,56,.12);
+}
+.inst-ico{
+  width:38px;height:38px;border-radius:12px;background:var(--p3);color:var(--p);
+  display:flex;align-items:center;justify-content:center;flex:none;
+}
+.inst-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.inst-txt strong{font-size:.82rem;line-height:1.2}
+.inst-txt small{font-size:.68rem;line-height:1.2}
+.inst-btn{padding:8px 14px!important;font-size:.78rem;border-radius:99px!important;display:inline-flex;align-items:center;gap:5px}
+.inst-x{background:none;border:0;color:var(--muted);padding:6px;border-radius:50%;display:flex;align-items:center;justify-content:center}
+.inst-x:hover{background:var(--p3);color:var(--p)}
+.inst-hero{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding-bottom:4px}
+.inst-steps{display:flex;flex-direction:column;gap:10px;margin:4px 0}
+.inst-step{display:flex;align-items:center;gap:12px;background:#fff8fa;border:1px solid var(--line);border-radius:16px;padding:11px 12px}
+.inst-step div{display:flex;flex-direction:column;gap:2px}
+.inst-step b{font-size:.85rem}

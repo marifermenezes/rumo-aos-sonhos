@@ -326,11 +326,17 @@ function openProfile() {
     <div class="row" style="justify-content:center"><label class="soft btn">${ic("upload")} Trocar foto<input type="file" id="pFile" accept="image/*" hidden></label><button type="button" class="soft" id="pRemove">Remover foto</button></div>
     <label class="lbl">Nome<input id="pName" maxlength="30" value="${esc(userName())}"></label>
     <label class="lbl">Meta diária de estudo (minutos)<input id="pGoal" type="number" min="5" step="5" value="${S.dailyMinutes}"></label>
-    <button class="primary full" id="pSave">Salvar</button>`);
+    <button class="primary full" id="pSave">Salvar</button>
+    <button type="button" class="soft sm full" id="pShareLink" style="justify-content:center;padding:9px">${ic("share")} Compartilhar link de download do app</button>`);
   const prev = () => fillAvatar($("#pPrev"), photo, $("#pName").value || "?"); prev();
   $("#pName").oninput = prev;
   $("#pFile").onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { photo = await resizeImage(f); prev(); } catch { toast("Não consegui ler essa imagem"); } };
   $("#pRemove").onclick = () => { photo = ""; prev(); };
+  $("#pShareLink").onclick = async () => {
+    const url = location.origin + location.pathname.replace(/index\.html$/, "") + "?instalar=1";
+    if (navigator.share) { try { await navigator.share({ title: "Rumo aos Sonhos", text: "Baixe o app Rumo aos Sonhos:", url }); return; } catch {} }
+    try { await navigator.clipboard.writeText(url); toast("Link copiado!"); } catch { prompt("Copie o link:", url); }
+  };
   $("#pSave").onclick = () => { S.displayName = $("#pName").value.trim(); S.avatar = photo; S.dailyMinutes = Math.max(5, +$("#pGoal").value || 60);
     sb && db.profile(); save(); render(); closeSheet(); toast("Perfil atualizado"); };
 }
@@ -358,6 +364,100 @@ if (sb) {
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js");
 
+/* ---------- instalação inteligente do PWA (?instalar=1 e banner) ---------- */
+let deferredInstall = null;
+const isStandalone = () => window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const isInAppBrowser = () => /FBAN|FBAV|Instagram|WhatsApp|Line\/|TikTok/i.test(navigator.userAgent);
+const wantsInstallParam = () => new URLSearchParams(location.search).has("instalar") || new URLSearchParams(location.search).has("install");
+
+function updateInstallBar() {
+  const bar = $("#installBar");
+  if (!bar) return;
+  if (isStandalone() || (!wantsInstallParam() && localStorage.getItem("sonhos-hide-install") === "1")) {
+    bar.hidden = true;
+    return;
+  }
+  bar.hidden = false;
+}
+
+function openInstallSheet() {
+  const inApp = isInAppBrowser();
+  if (deferredInstall) {
+    openSheet(`
+      <div class="inst-hero">
+        <div class="logo">${ic("phone")}</div>
+        <h3>Baixar Rumo aos Sonhos</h3>
+        <small class="muted">Instale na tela inicial para abrir em tela cheia como aplicativo.</small>
+      </div>
+      <button type="button" class="primary full" id="doNativeInstall">${ic("download")} Instalar agora</button>
+      <button type="button" class="ghost" id="closeInstSheet">Agora não</button>`);
+    $("#doNativeInstall").onclick = async () => {
+      closeSheet();
+      deferredInstall.prompt();
+      const res = await deferredInstall.userChoice;
+      if (res?.outcome === "accepted") { deferredInstall = null; $("#installBar").hidden = true; }
+    };
+    $("#closeInstSheet").onclick = closeSheet;
+    return;
+  }
+  const warn = inApp ? `<div class="banner" style="margin:0">Você abriu por dentro de outro app (WhatsApp/Instagram). Toque no menu do canto e escolha <b>Abrir no ${isIOS() ? "Safari" : "Chrome"}</b> antes de instalar.</div>` : "";
+  if (isIOS()) {
+    openSheet(`
+      <div class="inst-hero">
+        <div class="logo">${ic("phone")}</div>
+        <h3>Instalar no iPhone</h3>
+        <small class="muted">Leva 5 segundos pelo Safari:</small>
+      </div>
+      ${warn}
+      <div class="inst-steps">
+        <div class="inst-step"><span class="tile t0">${ic("share")}</span><div><b>1. Toque em Compartilhar</b><small class="muted">Na barra inferior (ou superior) do Safari</small></div></div>
+        <div class="inst-step"><span class="tile t2">${ic("addbox")}</span><div><b>2. Adicionar à Tela de Início</b><small class="muted">Role as opções e confirme em <b>Adicionar</b></small></div></div>
+      </div>
+      <button type="button" class="primary full" id="closeInstSheet">Entendi</button>`);
+  } else {
+    openSheet(`
+      <div class="inst-hero">
+        <div class="logo">${ic("phone")}</div>
+        <h3>Instalar aplicativo</h3>
+        <small class="muted">Adicione à sua tela inicial:</small>
+      </div>
+      ${warn}
+      <div class="inst-steps">
+        <div class="inst-step"><span class="tile t0">${ic("download")}</span><div><b>Menu do navegador (⋮)</b><small class="muted">Toque nos três pontinhos no topo e escolha <b>Instalar aplicativo</b> ou <b>Adicionar à tela inicial</b>.</small></div></div>
+      </div>
+      <button type="button" class="primary full" id="closeInstSheet">Entendi</button>`);
+  }
+  $("#closeInstSheet").onclick = closeSheet;
+}
+
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  deferredInstall = e;
+  updateInstallBar();
+  if (wantsInstallParam() && !$("#sheet").hidden) openInstallSheet();
+});
+window.addEventListener("appinstalled", () => {
+  deferredInstall = null;
+  $("#installBar").hidden = true;
+  closeSheet();
+  toast("Aplicativo instalado!");
+});
+
+$("#installBtn").onclick = async () => {
+  if (deferredInstall) {
+    deferredInstall.prompt();
+    const res = await deferredInstall.userChoice;
+    if (res?.outcome === "accepted") { deferredInstall = null; $("#installBar").hidden = true; }
+  } else {
+    openInstallSheet();
+  }
+};
+$("#installClose").onclick = () => {
+  localStorage.setItem("sonhos-hide-install", "1");
+  $("#installBar").hidden = true;
+};
+
 /* ---------- virada automática de dia e saudação ---------- */
 let lastToday = iso(new Date()), lastHour = new Date().getHours();
 function syncClock() {
@@ -379,6 +479,8 @@ setInterval(syncClock, 60000);
 /* ---------- início ---------- */
 (async function boot() {
   paintIcons(); iconPickers();
+  updateInstallBar();
+  if (wantsInstallParam() && !isStandalone()) setTimeout(openInstallSheet, 250);
   if (!sb) {
     try { const r = localStorage.getItem(KEY); if (r) S = Object.assign(defaults(), JSON.parse(r)); } catch (e) {}
     $("#banner").hidden = false; $("#app").hidden = false; render(); return;
