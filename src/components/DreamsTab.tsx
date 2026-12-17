@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { addDays, brl, goalSaved, iso, logOf } from "../lib/metrics";
-import type { AppState, IconName } from "../types/app";
+import type { AppState, Goal, IconName } from "../types/app";
 import { Icon, IconPicker, IconTile } from "./Icons";
+import { SimulatorModal } from "./SimulatorModal";
 
 interface Props {
   state: AppState;
@@ -30,6 +31,7 @@ export function DreamsTab({
   const [goalIcon, setGoalIcon] = useState<IconName>("wallet");
 
   const [depValues, setDepValues] = useState<Record<string, string>>({});
+  const [simGoal, setSimGoal] = useState<Goal | null>(null);
 
   function submitDream(e: FormEvent) {
     e.preventDefault();
@@ -154,6 +156,14 @@ export function DreamsTab({
                   <strong>{g.name}</strong>
                   <button
                     type="button"
+                    className="soft sm"
+                    title="Simular prazo e câmbio"
+                    onClick={() => setSimGoal(g)}
+                  >
+                    <Icon name="chart" /> Simular
+                  </button>
+                  <button
+                    type="button"
                     className="del"
                     title="Remover meta"
                     onClick={() => confirm("Remover meta e depósitos?") && onDeleteGoal(g.id)}
@@ -222,6 +232,14 @@ export function DreamsTab({
           <button className="primary" type="submit">Criar meta</button>
         </form>
       </details>
+
+      {simGoal && (
+        <SimulatorModal
+          goal={simGoal}
+          saved={goalSaved(state, simGoal.id)}
+          onClose={() => setSimGoal(null)}
+        />
+      )}
     </section>
   );
 }

@@ -254,6 +254,11 @@ input[type=range]{width:100%;accent-color:var(--p);padding:0;border:0;background
 .font-btn.on{border-color:var(--p);background:var(--p3)}
 .font-btn strong{font-size:.85rem}.font-btn small{font-size:.66rem}
 
+/* ===== Simulador financeiro ===== */
+.sim-box{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px}
+.sim-fx{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-top:10px;padding-top:8px;border-top:1px dashed var(--line);font-size:.78rem;color:var(--muted)}
+.sim-fx b{color:var(--ink)}
+
 /* ===== Hovers & micro-animações ===== */
 button,.btn,.chip,.habit,.tile,.habit .check,.timechip,.icons span,.iconbtn,.avatar,summary{
   transition:transform .2s cubic-bezier(.2,.8,.2,1),box-shadow .22s ease,background-color .2s ease,border-color .2s ease,color .2s ease,filter .2s ease,opacity .2s ease;

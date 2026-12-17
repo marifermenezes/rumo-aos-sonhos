@@ -1,0 +1,27 @@
+server:
+  port: ${PORT:8080}
+
+spring:
+  application:
+    name: rumo-aos-sonhos-api
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${SUPABASE_JWKS_URI:https://lsjhkfidvwypkhqitkrf.supabase.co/auth/v1/.well-known/jwks.json}
+
+app:
+  security:
+    # Em produção, defina REQUIRE_AUTH=true para exigir JWT válido do Supabase em /api/v1/**
+    require-auth: ${REQUIRE_AUTH:false}
+  cors:
+    allowed-origins: ${CORS_ORIGINS:http://localhost:5173,http://127.0.0.1:5173,https://marifermenezes.github.io}
+  fx:
+    base-url: https://api.frankfurter.app
+    timeout-ms: 2500
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

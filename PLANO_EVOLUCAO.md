@@ -156,12 +156,12 @@ flowchart LR
 - [ ] Rodar `supabase/migration-003.sql` no SQL Editor do Supabase e testar no celular (PWA)
 
 ### Fase 1 — Backend Java + Simulador Financeiro
-- [ ] Criar projeto `backend-java` com Spring Boot 3 + Java 21
-- [ ] Implementar cálculo de projeção de metas e juros compostos com `BigDecimal`
-- [ ] Integrar cotação de moeda (EUR/USD) para metas internacionais
-- [ ] Escrever testes unitários com JUnit 5 + Mockito
-- [ ] Configurar validação do JWT do Supabase no Spring Security
-- [ ] Conectar o simulador na aba **Sonhos & Economias** do app
+- [x] Criar projeto `backend-java` com Spring Boot 3 + Java 21 (Arquitetura Hexagonal)
+- [x] Implementar cálculo de projeção de metas e juros compostos com `BigDecimal` + `RoundingMode.HALF_EVEN`
+- [x] Integrar cotação de moeda (`EUR`, `USD`, `CAD`, `GBP`) via Frankfurter API com fallback gracioso
+- [x] Escrever testes unitários e de controller com JUnit 5 + Mockito + MockMvc
+- [x] Configurar validação do JWT do Supabase no Spring Security (JWKS) + erros RFC 7807 (`ProblemDetail`)
+- [x] Conectar o simulador na aba **Sonhos & Economias** do app (com fallback local quando API offline)
 
 ### Fase 2 — Coach Semanal & English Coach (Gemini API)
 - [ ] Configurar chamada à API do Gemini no backend Java (chave segura em variável de ambiente)
@@ -192,7 +192,7 @@ flowchart LR
 |---|---|---|---|
 | 16/12/2026 | Base | App PWA + Supabase (Auth + RLS) + GitHub Pages | Postgres, RLS, JWT/Auth, PWA, Service Worker |
 | 16/12/2026 | Fase 0 | Migração Vite + React + TypeScript + Estúdio de Customização + CI/CD Pages | Componentização React, TypeScript strict, CSS Custom Properties, JSONB, GitHub Actions |
-| — | Fase 1 | | |
+| 16/12/2026 | Fase 1 | Backend Java 21 + Spring Boot 3 (Hexagonal) + Simulador Financeiro + JUnit 5/Mockito | Arquitetura Hexagonal, BigDecimal/HALF_EVEN, RFC 7807 ProblemDetail, JWT JWKS, Testes |
 | — | Fase 2 | | |
 | — | Fase 3 | | |
 | — | Fase 4 | | |
